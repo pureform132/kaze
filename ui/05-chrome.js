@@ -49,12 +49,13 @@
       }
       const badges = [];
       if (t.private) badges.push('<span class="tab-badge">Priv</span>');
+      if (t.sleeping) badges.push(`<span class="tab-badge tab-badge-sleep" title="Pestaña dormida">${Kaze.icon('moon', 10)}</span>`);
       if (t.pinned) badges.push(`<span class="tab-badge" title="Fijada">${Kaze.icon('pin', 10)}</span>`);
       if (t.muted) badges.push(`<span class="tab-badge" title="Silenciada">${Kaze.icon('volumeOff', 10)}</span>`);
       const tail = t.loading
         ? '<span class="tab-spinner" aria-label="Cargando"></span>'
         : `<button class="tab-close" data-tab-close="${t.id}" aria-label="Cerrar pestaña">${Kaze.icon('x', 12)}</button>`;
-      return `<div class="tab ${active ? 'active' : ''} ${t.private ? 'private' : ''}" data-tab-id="${t.id}" role="tab" aria-selected="${active}" draggable="true" title="${Kaze.esc(title)}\n${Kaze.esc(t.url || '')}">
+      return `<div class="tab ${active ? 'active' : ''} ${t.private ? 'private' : ''} ${t.sleeping ? 'sleeping' : ''}" data-tab-id="${t.id}" role="tab" aria-selected="${active}" aria-label="${Kaze.esc(title)}" draggable="true">
         ${iconHtml}
         <span class="tab-title">${Kaze.esc(title)}</span>
         ${badges.join('')}
@@ -98,8 +99,13 @@
     if (back) back.disabled = isInternal || !tab.can_go_back;
     if (fwd) fwd.disabled = isInternal || !tab.can_go_forward;
     if (reload) {
-      reload.innerHTML = tab && tab.loading ? Kaze.icon('stop', 17) : Kaze.icon('reload', 17);
-      reload.title = tab && tab.loading ? 'Detener carga' : 'Recargar (Ctrl+R)';
+      if (tab && tab.sleeping) {
+        reload.innerHTML = Kaze.icon('moon', 17);
+        reload.title = 'Reanudar pestaña dormida';
+      } else {
+        reload.innerHTML = tab && tab.loading ? Kaze.icon('stop', 17) : Kaze.icon('reload', 17);
+        reload.title = tab && tab.loading ? 'Detener carga' : 'Recargar (Ctrl+R)';
+      }
       reload.classList.toggle('is-loading', false);
     }
     if (wrap) {
@@ -176,9 +182,31 @@
     if (Kaze.renderPanel) Kaze.renderPanel();
   };
 
+  Kaze.renderBookmarksBar = function () {
+    const bar = document.getElementById('bookmarks-bar');
+    if (!bar) return;
+    const show = !!Kaze.state.settings.show_bookmarks_bar;
+    document.body.classList.toggle('has-bookmarks-bar', show);
+    bar.classList.toggle('hidden', !show);
+    if (!show) { bar.innerHTML = ''; return; }
+    const list = Kaze.state.bookmarks || [];
+    bar.innerHTML = list.length
+      ? list.map((b) => `<button class="bm-chip" type="button" data-bm-url="${Kaze.esc(b.url)}" title="${Kaze.esc((b.title || Kaze.hostOf(b.url)) + ' · ' + b.url)}"><span class="bm-dot tone-${Kaze.toneFor(b.url)}">${Kaze.esc(Kaze.monogram(b.title, b.url))}</span><span class="bm-title">${Kaze.esc(b.title || Kaze.hostOf(b.url))}</span></button>`).join('')
+        + `<span class="bm-sep"></span><button class="bm-manage" type="button" id="bm-manage" title="Gestionar marcadores" aria-label="Gestionar marcadores">${Kaze.icon('bookmarks', 13)}</button>`
+      : `<span class="bm-empty">Sin marcadores todavía · guarda la página actual con la estrella (Ctrl+D)</span>`;
+    bar.querySelectorAll('[data-bm-url]').forEach((el) => {
+      const url = el.getAttribute('data-bm-url');
+      el.addEventListener('click', () => { Kaze.navigate(url); });
+      el.addEventListener('auxclick', (e) => { if (e.button === 1) { e.preventDefault(); Kaze.send('tab_new', { url: url, activate: false }); } });
+    });
+    const manage = bar.querySelector('#bm-manage');
+    if (manage) manage.addEventListener('click', () => Kaze.openSidebar('bookmarks'));
+  };
+
   Kaze.renderChrome = function () {
     Kaze.renderTabs();
     Kaze.renderToolbar();
+    Kaze.renderBookmarksBar();
     Kaze.renderSidebar();
   };
 
@@ -198,7 +226,10 @@
   };
 
   Kaze.navAction = function (action) {
-    if (action === 'reload' && Kaze.activeTab() && Kaze.activeTab().loading) {
+    const tab = Kaze.activeTab();
+    if (action === 'reload' && tab && tab.sleeping) {
+      Kaze.send('tab_wake', { id: tab.id }).catch((e) => Kaze.toast(e.message, 'error'));
+    } else if (action === 'reload' && tab && tab.loading) {
       Kaze.send('nav', { action: 'stop' });
     } else {
       Kaze.send('nav', { action: action });

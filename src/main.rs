@@ -23,6 +23,7 @@ pub enum AppEvent {
     Shortcut(String),
     SyncActiveTab,
     RefreshDownload(u64),
+    FinishSleep { tab_id: u64, reply_to: Option<u64>, capture: Option<serde_json::Value> },
 }
 
 const INDEX_HTML: &str = include_str!("../ui/index.html");
@@ -105,6 +106,7 @@ pub fn shortcut_name(vk: u32) -> Option<&'static str> {
 }
 
 fn main() {
+    app::debug_log("perf: main enter");
     unsafe {
         let _ = windows::Win32::System::Com::CoInitializeEx(
             None,
@@ -114,6 +116,7 @@ fn main() {
 
     let store = ProfileStore::load();
     let extra_args = extra_browser_args(&store.data.settings);
+    app::debug_log("perf: store loaded");
 
     let event_loop: EventLoop<AppEvent> = EventLoopBuilder::with_user_event().build();
     let proxy = event_loop.create_proxy();
@@ -164,6 +167,7 @@ fn main() {
         }
     };
 
+    app::debug_log("perf: window built");
     let env = match engine::create_environment(&user_data_dir(), &extra_args) {
         Ok(env) => env,
         Err(err) => {
@@ -184,6 +188,7 @@ fn main() {
         }
     };
 
+    app::debug_log("perf: environment ready");
     let chrome = match engine::create_view(&env, hwnd, false) {
         Ok(view) => view,
         Err(err) => {
@@ -209,6 +214,7 @@ fn main() {
         }
     }
 
+    app::debug_log("perf: chrome webview ready");
     let webview_version = engine::webview_version(&env);
     let open_url = std::env::args()
         .skip(1)
@@ -264,8 +270,10 @@ fn main() {
     if let Err(err) = engine::navigate_to_string(&chrome.webview, &build_ui_html()) {
         eprintln!("KAZE UI: {err}");
     }
+    app::debug_log("perf: ui html sent");
 
     window.set_visible(true);
+    app::debug_log("perf: window visible");
 
     event_loop.run(move |event, _elwt, control_flow| {
         *control_flow = ControlFlow::Wait;
@@ -327,6 +335,7 @@ fn main() {
                         }
                     }
                     AppEvent::RefreshDownload(id) => app::refresh_download(&app, id),
+                    AppEvent::FinishSleep { tab_id, reply_to, capture } => app::finish_sleep(&app, tab_id, reply_to, capture),
                 }
             }
             Event::LoopDestroyed => {

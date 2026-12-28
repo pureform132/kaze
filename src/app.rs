@@ -14,10 +14,13 @@ use webview2_com::Microsoft::Web::WebView2::Win32::*;
 use webview2_com::*;
 use std::result::Result;
 use windows::core::{w, Interface, PCWSTR, PWSTR};
-use windows::Win32::Foundation::{HWND, RECT};
+use windows::Win32::Foundation::{CloseHandle, HWND, RECT};
 use windows::Win32::System::ProcessStatus::{GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS};
-use windows::Win32::System::Threading::GetCurrentProcess;
-use windows::Win32::UI::WindowsAndMessaging::{PostMessageW, WM_CLOSE};
+use windows::Win32::System::Threading::{GetCurrentProcess, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_VM_READ};
+use windows::Win32::UI::WindowsAndMessaging::{
+    CreateWindowExW, PostMessageW, SetWindowPos, ShowWindow, HWND_TOP, SWP_NOACTIVATE, SWP_SHOWWINDOW,
+    SW_HIDE, SW_SHOWNA, WM_CLOSE, WS_CHILD, WS_CLIPCHILDREN, WS_CLIPSIBLINGS, WINDOW_EX_STYLE,
+};
 
 pub const MAX_HISTORY: usize = 2500;
 pub const MAX_CLOSED_TABS: usize = 12;
@@ -66,6 +69,19 @@ pub struct Tab {
     pub history: Vec<String>,
     #[serde(default)]
     pub history_index: usize,
+    /// Explicit sleep mode: the WebView2 content view is released but the tab
+    /// (URL, title, history entry, resume state) stays open.
+    #[serde(default)]
+    pub sleeping: bool,
+    /// Last measured WebView2 renderer memory for this tab, in bytes.
+    #[serde(default)]
+    pub memory_bytes: u64,
+    /// Scroll/media state saved when the tab went to sleep.
+    #[serde(default)]
+    pub resume: Option<ResumeState>,
+    /// Non-password form values captured on sleep (kept in memory only).
+    #[serde(skip)]
+    pub saved_fields: Option<Value>,
 }
 
 fn record_history(tab: &mut Tab, url: &str) {
@@ -95,6 +111,11 @@ fn record_history(tab: &mut Tab, url: &str) {
 
 pub struct App {
     pub hwnd: HWND,
+    /// Plain Win32 child window that hosts every content WebView2. Keeping the
+    /// web content in its own container is what guarantees it is painted above
+    /// the UI WebView (otherwise the page loads behind the chrome and the user
+    /// only sees the "El viento sigue cargando…" placeholder).
+    pub content_hwnd: HWND,
     pub window: Rc<Window>,
     pub env: ICoreWebView2Environment,
     pub chrome: WebViewHandle,
@@ -112,6 +133,8 @@ pub struct App {
     pub active_workspace: String,
     pub closed_tabs: Vec<Tab>,
     pub download_ops: HashMap<u64, ICoreWebView2DownloadOperation>,
+    /// Tabs whose sleep snapshot is in flight: tab_id → optional IPC request id.
+    pub sleep_pending: HashMap<u64, Option<u64>>,
 }
 
 fn find_tab(a: &App, id: u64) -> Option<&Tab> {
@@ -132,15 +155,84 @@ fn physical_rect(a: &App) -> RECT {
     }
 }
 
+fn create_content_container(parent: HWND) -> HWND {
+    let style = WS_CHILD | WS_CLIPCHILDREN | WS_CLIPSIBLINGS;
+    match unsafe {
+        CreateWindowExW(
+            WINDOW_EX_STYLE(0),
+            w!("STATIC"),
+            w!(""),
+            style,
+            0,
+            0,
+            16,
+            16,
+            Some(parent),
+            None,
+            None,
+            None,
+        )
+    } {
+        Ok(hwnd) => {
+            unsafe {
+                let _ = ShowWindow(hwnd, SW_HIDE);
+            }
+            hwnd
+        }
+        Err(_) => HWND::default(),
+    }
+}
+
+/// Place the content container in front of the UI WebView at the requested
+/// logical rectangle, or hide it completely.
+fn place_content_container(a: &App, x: f64, y: f64, w: f64, h: f64, visible: bool) {
+    if a.content_hwnd.0.is_null() {
+        return;
+    }
+    let scale = a.window.scale_factor();
+    let left = (x * scale).round() as i32;
+    let top = (y * scale).round() as i32;
+    let width = (w * scale).round() as i32;
+    let height = (h * scale).round() as i32;
+    unsafe {
+        if visible && width > 0 && height > 0 {
+            let _ = SetWindowPos(
+                a.content_hwnd,
+                Some(HWND_TOP),
+                left,
+                top,
+                width,
+                height,
+                SWP_NOACTIVATE | SWP_SHOWWINDOW,
+            );
+            let _ = ShowWindow(a.content_hwnd, SW_SHOWNA);
+        } else {
+            let _ = ShowWindow(a.content_hwnd, SW_HIDE);
+        }
+    }
+}
+
 fn apply_views(a: &mut App) {
     let active = a.active_tab;
-    let active_internal = find_tab(a, active).map(|t| t.internal).unwrap_or(true);
-    let visible = a.content_visible && !active_internal;
+    let active_tab = find_tab(a, active);
+    let active_internal = active_tab.map(|t| t.internal).unwrap_or(true);
+    let active_sleeping = active_tab.map(|t| t.sleeping).unwrap_or(false);
+    let has_active_view = a.views.contains_key(&active);
+    let visible = a.content_visible && !active_internal && !active_sleeping && has_active_view;
     let rect = physical_rect(a);
+    let container_w = (rect.right - rect.left).max(0);
+    let container_h = (rect.bottom - rect.top).max(0);
+    let local = RECT {
+        left: 0,
+        top: 0,
+        right: container_w,
+        bottom: container_h,
+    };
+    place_content_container(a, a.layout.x, a.layout.y, a.layout.w, a.layout.h, visible);
     for (id, view) in a.views.iter() {
         if *id == active && visible {
             unsafe {
-                let _ = view.controller.SetBounds(rect);
+                let _ = view.controller.SetBounds(local);
                 let _ = view.controller.SetIsVisible(true);
             }
         } else {
@@ -218,6 +310,204 @@ pub fn memory_info() -> Value {
     }
 }
 
+fn process_memory(pid: u32) -> (u64, u64) {
+    if pid == 0 {
+        return (0, 0);
+    }
+    unsafe {
+        let Ok(handle) = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_VM_READ, false, pid) else {
+            return (0, 0);
+        };
+        let mut counters = PROCESS_MEMORY_COUNTERS::default();
+        let out = if GetProcessMemoryInfo(
+            handle,
+            &mut counters,
+            std::mem::size_of::<PROCESS_MEMORY_COUNTERS>() as u32,
+        )
+        .is_ok()
+        {
+            (counters.WorkingSetSize as u64, counters.PagefileUsage as u64)
+        } else {
+            (0, 0)
+        };
+        let _ = CloseHandle(handle);
+        out
+    }
+}
+
+fn tab_url_match_score(tab_url: &str, sources: &[String]) -> u32 {
+    let tab_host = url::host_of(tab_url);
+    let tab_trim = tab_url.trim_end_matches('/');
+    let mut best = 0u32;
+    for s in sources {
+        let s_trim = s.trim_end_matches('/');
+        let s_host = url::host_of(s);
+        let score = if s_trim == tab_trim {
+            100
+        } else if !tab_host.is_empty() && s_host == tab_host {
+            70
+        } else if !tab_host.is_empty() && s_host.ends_with(&format!(".{tab_host}")) {
+            60
+        } else {
+            0
+        };
+        if score > best {
+            best = score;
+        }
+    }
+    best
+}
+
+/// Attribute WebView2 renderer process memory to each KAZE tab using the frame
+/// URLs reported by ICoreWebView2Environment13::GetProcessExtendedInfos.
+fn tab_memory_snapshot(a: &App, collection: &ICoreWebView2ProcessExtendedInfoCollection) -> Value {
+    let live_tabs: Vec<&Tab> = a
+        .tabs
+        .iter()
+        .filter(|t| !t.internal && !t.sleeping && a.views.contains_key(&t.id))
+        .collect();
+    let mut per: HashMap<u64, (u64, u64, u32)> = HashMap::new();
+    let mut total_renderer = 0u64;
+    let mut count = 0u32;
+    unsafe {
+        let _ = collection.Count(&mut count);
+        for i in 0..count {
+            let Ok(ext) = collection.GetValueAtIndex(i) else { continue };
+            let Ok(info) = ext.ProcessInfo() else { continue };
+            let mut kind = COREWEBVIEW2_PROCESS_KIND::default();
+            let _ = info.Kind(&mut kind);
+            if kind.0 != COREWEBVIEW2_PROCESS_KIND_RENDERER.0 {
+                continue;
+            }
+            let mut pid = 0i32;
+            let _ = info.ProcessId(&mut pid);
+            let (ws, priv_bytes) = process_memory(pid as u32);
+            let mut sources: Vec<String> = Vec::new();
+            if let Ok(frames) = ext.AssociatedFrameInfos() {
+                if let Ok(iter) = frames.GetIterator() {
+                    loop {
+                        let mut has = windows::core::BOOL(0);
+                        if iter.HasCurrent(&mut has).is_err() || !has.as_bool() {
+                            break;
+                        }
+                        if let Ok(fi) = iter.GetCurrent() {
+                            let mut src = PWSTR::null();
+                            if fi.Source(&mut src).is_ok() {
+                                let s = engine::pwstr_to_string(src);
+                                if !s.is_empty() {
+                                    sources.push(s);
+                                }
+                            }
+                        }
+                        let mut moved = windows::core::BOOL(0);
+                        if iter.MoveNext(&mut moved).is_err() || !moved.as_bool() {
+                            break;
+                        }
+                    }
+                }
+            }
+            let content_sources: Vec<String> = sources
+                .iter()
+                .filter(|s| !s.starts_with("data:") && !s.starts_with("about:") && !s.starts_with("chrome-error:"))
+                .cloned()
+                .collect();
+            if content_sources.is_empty() {
+                // Interfaz de KAZE (NavigateToString) o proceso sin marcos de página.
+                continue;
+            }
+            total_renderer += ws;
+            let mut scored: Vec<(u64, u32)> = live_tabs
+                .iter()
+                .map(|t| (t.id, tab_url_match_score(&t.url, &content_sources)))
+                .filter(|(_, s)| *s > 0)
+                .collect();
+            let best_score = scored.iter().map(|(_, s)| *s).max().unwrap_or(0);
+            scored.retain(|(_, s)| *s == best_score && best_score > 0);
+            if scored.is_empty() {
+                if live_tabs.len() == 1 {
+                    scored.push((live_tabs[0].id, 1));
+                } else if let Some(t) = live_tabs.iter().find(|t| t.id == a.active_tab) {
+                    scored.push((t.id, 1));
+                }
+            }
+            if !scored.is_empty() {
+                let share_ws = ws / scored.len() as u64;
+                let share_priv = priv_bytes / scored.len() as u64;
+                for (id, _) in scored {
+                    let entry = per.entry(id).or_insert((0, 0, 0));
+                    entry.0 += share_ws;
+                    entry.1 += share_priv;
+                    entry.2 += 1;
+                }
+            }
+        }
+    }
+    let mut map = serde_json::Map::new();
+    for t in &a.tabs {
+        let (ws, priv_bytes, procs) = per.get(&t.id).copied().unwrap_or((0, 0, 0));
+        let live = !t.internal && !t.sleeping && a.views.contains_key(&t.id);
+        map.insert(
+            t.id.to_string(),
+            json!({
+                "bytes": ws,
+                "private_bytes": priv_bytes,
+                "mb": ((ws as f64 / 1_048_576.0) * 10.0).round() / 10.0,
+                "private_mb": ((priv_bytes as f64 / 1_048_576.0) * 10.0).round() / 10.0,
+                "processes": procs,
+                "live": live,
+                "sleeping": t.sleeping,
+            }),
+        );
+    }
+    json!({
+        "tabs": map,
+        "total_renderer_mb": ((total_renderer as f64 / 1_048_576.0) * 10.0).round() / 10.0,
+        "measured_at": now_ms(),
+    })
+}
+
+fn request_tab_memory(app: &Rc<RefCell<App>>, request_id: Option<u64>) -> Result<Value, String> {
+    let env = { app.borrow().env.clone() };
+    let env13 = env
+        .cast::<ICoreWebView2Environment13>()
+        .map_err(|_| "El runtime WebView2 no expone las métricas por proceso".to_string())?;
+    let weak = Rc::downgrade(app);
+    let handler = GetProcessExtendedInfosCompletedHandler::create(Box::new(move |error_code, collection| {
+        let Some(app) = weak.upgrade() else { return Ok(()); };
+        let snapshot = match (error_code, collection) {
+            (Ok(()), Some(col)) => {
+                let a = app.borrow();
+                tab_memory_snapshot(&a, &col)
+            }
+            _ => {
+                let a = app.borrow();
+                let mut map = serde_json::Map::new();
+                for t in &a.tabs {
+                    map.insert(
+                        t.id.to_string(),
+                        json!({
+                            "bytes": 0, "private_bytes": 0, "mb": 0.0, "private_mb": 0.0,
+                            "processes": 0, "live": !t.internal && !t.sleeping && a.views.contains_key(&t.id),
+                            "sleeping": t.sleeping,
+                        }),
+                    );
+                }
+                json!({"tabs": map, "total_renderer_mb": 0.0, "measured_at": now_ms()})
+            }
+        };
+        if let Some(id) = request_id {
+            post_to_ui(&app, &json!({"type":"reply","id": id, "ok": true, "data": snapshot}));
+        }
+        Ok(())
+    }));
+    unsafe {
+        env13
+            .GetProcessExtendedInfos(&handler)
+            .map_err(|e| format!("No se pudo medir la memoria: {e}"))?;
+    }
+    Ok(json!(DEFERRED_REPLY))
+}
+
 impl App {
     #[allow(clippy::too_many_arguments)]
     pub fn new(
@@ -231,8 +521,10 @@ impl App {
         open_url: Option<String>,
     ) -> Self {
         let active_workspace = store.data.active_workspace.clone();
+        let content_hwnd = create_content_container(hwnd);
         let mut app = Self {
             hwnd,
+            content_hwnd,
             window,
             env,
             chrome,
@@ -250,6 +542,7 @@ impl App {
             active_workspace,
             closed_tabs: Vec::new(),
             download_ops: HashMap::new(),
+            sleep_pending: HashMap::new(),
         };
         app.init_tabs(open_url);
         app
@@ -257,7 +550,8 @@ impl App {
 
     fn init_tabs(&mut self, open_url: Option<String>) {
         let settings = self.store.data.settings.clone();
-        let mut initial: Vec<(String, String, String, bool)> = Vec::new(); // url,title,workspace,pinned
+        // url, title, workspace, pinned, zoom, sleeping, resume, active
+        let mut initial: Vec<(String, String, String, bool, f64, bool, Option<ResumeState>, bool)> = Vec::new();
         if let Some(u) = open_url {
             let resolved = url::resolve_input(&u, &settings);
             let title = if url::is_internal(&resolved) {
@@ -265,7 +559,7 @@ impl App {
             } else {
                 url::host_of(&resolved)
             };
-            initial.push((resolved, title, self.active_workspace.clone(), false));
+            initial.push((resolved, title, self.active_workspace.clone(), false, settings.default_zoom, false, None, true));
         } else if settings.startup == "restore" && !self.store.data.session_tabs.is_empty() {
             for st in &self.store.data.session_tabs {
                 let u = if st.url.trim().is_empty() { "kaze://start".into() } else { st.url.clone() };
@@ -274,7 +568,9 @@ impl App {
                 } else {
                     st.title.clone()
                 };
-                initial.push((u, title, st.workspace.clone(), st.pinned));
+                let zoom = if st.zoom.is_finite() && st.zoom >= 0.5 && st.zoom <= 3.0 { st.zoom } else { settings.default_zoom };
+                let sleeping = st.sleeping && !url::is_internal(&u);
+                initial.push((u, title, st.workspace.clone(), st.pinned, zoom, sleeping, st.resume.clone(), st.active));
             }
         } else if settings.startup == "homepage" {
             let u = url::resolve_input(&settings.homepage, &settings);
@@ -283,7 +579,7 @@ impl App {
             } else {
                 url::host_of(&u)
             };
-            initial.push((u, title, self.active_workspace.clone(), false));
+            initial.push((u, title, self.active_workspace.clone(), false, settings.default_zoom, false, None, true));
         }
         if initial.is_empty() {
             initial.push((
@@ -291,11 +587,19 @@ impl App {
                 "Inicio".into(),
                 self.active_workspace.clone(),
                 false,
+                settings.default_zoom,
+                false,
+                None,
+                true,
             ));
         }
-        for (u, title, ws, pinned) in initial {
+        let mut active_id = 0;
+        for (u, title, ws, pinned, zoom, sleeping, resume, active) in initial {
             let id = self.next_tab_id;
             self.next_tab_id += 1;
+            if active {
+                active_id = id;
+            }
             let internal = url::is_internal(&u);
             let history = if internal { vec![u.clone()] } else { Vec::new() };
             self.tabs.push(Tab {
@@ -310,20 +614,26 @@ impl App {
                 pinned,
                 muted: false,
                 blocked: 0,
-                zoom: self.store.data.settings.default_zoom.clamp(0.5, 3.0),
+                zoom: zoom.clamp(0.5, 3.0),
                 internal,
                 error: None,
                 last_active: now_ms(),
                 history,
                 history_index: 0,
+                sleeping,
+                memory_bytes: 0,
+                resume,
+                saved_fields: None,
             });
         }
-        self.active_tab = self.tabs[0].id;
-        self.active_workspace = self.tabs[0].workspace.clone();
+        self.active_tab = if active_id != 0 { active_id } else { self.tabs[0].id };
+        let active_tab = self.tabs.iter().find(|t| t.id == self.active_tab).unwrap_or(&self.tabs[0]);
+        self.active_workspace = active_tab.workspace.clone();
+        let active_title = active_tab.title.clone();
         if !self.store.data.workspaces.contains(&self.active_workspace) {
             self.store.data.workspaces.push(self.active_workspace.clone());
         }
-        let _ = self.window.set_title(&format!("{} · KAZE", self.tabs[0].title));
+        let _ = self.window.set_title(&format!("{active_title} · KAZE"));
     }
 
     pub fn save_session(&mut self) {
@@ -336,6 +646,10 @@ impl App {
                 title: t.title.clone(),
                 workspace: t.workspace.clone(),
                 pinned: t.pinned,
+                zoom: t.zoom,
+                sleeping: t.sleeping,
+                resume: t.resume.clone(),
+                active: t.id == self.active_tab,
             })
             .collect();
         self.store.data.session_tabs = tabs;
@@ -367,7 +681,7 @@ impl App {
             self.store.data.history.truncate(MAX_HISTORY);
         }
         self.store.data.stats.pages_visited += 1;
-        let _ = self.store.save();
+        // El llamador (NavigationCompleted) guarda historial + sesión en un solo write.
     }
 }
 
@@ -454,7 +768,7 @@ pub fn sync_active_tab(app: &Rc<RefCell<App>>) -> Result<(), String> {
     let Some((tab, has_view)) = info else {
         return Ok(());
     };
-    if tab.internal {
+    if tab.internal || tab.sleeping {
         let mut a = app.borrow_mut();
         apply_views(&mut a);
         return Ok(());
@@ -477,17 +791,20 @@ fn create_content_view(
     url_to_load: &str,
     private: bool,
 ) -> Result<(), String> {
-    let (env, hwnd) = {
+    let (env, parent) = {
         let mut a = app.borrow_mut();
         enforce_memory_limit(&mut a, tab_id);
         let env = a.env.clone();
-        (env, a.hwnd)
+        (env, a.content_hwnd)
     };
-    let view = engine::create_view(&env, hwnd, private)?;
+    debug_log(&format!("perf: create content view begin tab={tab_id}"));
+    let view = engine::create_view(&env, parent, private)?;
+    debug_log(&format!("perf: create content view end tab={tab_id}"));
     let webview = view.webview.clone();
     debug_log(&format!("view created tab={tab_id} private={private} url={url_to_load}"));
 
-    // Sensible content settings: normal web context menu, devtools allowed.
+    // Sensible content settings: normal web context menu, devtools, autofill and
+    // built-in password manager so signing in to websites works like a normal browser.
     unsafe {
         if let Ok(settings) = webview.Settings() {
             let _ = settings.SetAreDefaultContextMenusEnabled(true);
@@ -497,6 +814,10 @@ fn create_content_view(
             if let Ok(settings3) = settings.cast::<ICoreWebView2Settings3>() {
                 let _ = settings3.SetAreBrowserAcceleratorKeysEnabled(false);
             }
+            if let Ok(settings4) = settings.cast::<ICoreWebView2Settings4>() {
+                let _ = settings4.SetIsPasswordAutosaveEnabled(true);
+                let _ = settings4.SetIsGeneralAutofillEnabled(true);
+            }
         }
         let _ = webview.AddWebResourceRequestedFilter(w!("*"), COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL);
     }
@@ -505,22 +826,29 @@ fn create_content_view(
     {
         let mut a = app.borrow_mut();
         a.views.insert(tab_id, view);
+        let container_w = (a.layout.w * a.window.scale_factor()).round().max(0.0) as i32;
+        let container_h = (a.layout.h * a.window.scale_factor()).round().max(0.0) as i32;
+        let bounds = RECT {
+            left: 0,
+            top: 0,
+            right: container_w,
+            bottom: container_h,
+        };
+        let tab = find_tab(&a, tab_id).cloned();
         if let Some(t) = find_tab_mut(&mut a, tab_id) {
-            t.history.clear();
+            // A new controller has a fresh engine history; keep our own stack aligned.
+            t.history = if t.url.is_empty() { Vec::new() } else { vec![t.url.clone()] };
             t.history_index = 0;
             t.can_go_back = false;
             t.can_go_forward = false;
+            t.loading = true;
         }
-        let rect = a.layout;
-        let scale = a.window.scale_factor();
-        let bounds = RECT {
-            left: (rect.x * scale).round() as i32,
-            top: (rect.y * scale).round() as i32,
-            right: ((rect.x + rect.w) * scale).round() as i32,
-            bottom: ((rect.y + rect.h) * scale).round() as i32,
-        };
-        let tab = find_tab(&a, tab_id).cloned();
-        let visible = a.content_visible && a.active_tab == tab_id;
+        let visible = a.content_visible
+            && a.active_tab == tab_id
+            && tab.as_ref().map(|t| !t.internal && !t.sleeping).unwrap_or(false);
+        if visible {
+            place_content_container(&a, a.layout.x, a.layout.y, a.layout.w, a.layout.h, true);
+        }
         let muted = a.noise_mute || tab.as_ref().map(|t| t.muted).unwrap_or(false);
         let zoom = tab.as_ref().map(|t| t.zoom).unwrap_or(1.0);
         if let Some(v) = a.views.get(&tab_id) {
@@ -537,6 +865,7 @@ fn create_content_view(
                 }
             }
         }
+        apply_views(&mut a);
     }
 
     match engine::navigate(&webview, url_to_load) {
@@ -553,7 +882,9 @@ fn sync_download_state(app: &Rc<RefCell<App>>, id: u64, op: &ICoreWebView2Downlo
     let mut total = 0i64;
     let _ = unsafe { op.BytesReceived(&mut received) };
     let _ = unsafe { op.TotalBytesToReceive(&mut total) };
-    let mut state_text = if st == COREWEBVIEW2_DOWNLOAD_STATE_COMPLETED {
+    let mut can_resume = windows::core::BOOL(0);
+    let _ = unsafe { op.CanResume(&mut can_resume) };
+    let raw_state = if st == COREWEBVIEW2_DOWNLOAD_STATE_COMPLETED {
         "completed"
     } else if st == COREWEBVIEW2_DOWNLOAD_STATE_INTERRUPTED {
         "interrupted"
@@ -563,30 +894,39 @@ fn sync_download_state(app: &Rc<RefCell<App>>, id: u64, op: &ICoreWebView2Downlo
     let (downloads, chrome, completed_name) = {
         let mut a = app.borrow_mut();
         let mut completed_name = None;
+        let mut final_state = raw_state.to_string();
         if let Some(d) = a.store.data.downloads.iter_mut().find(|d| d.id == id) {
+            // Respeta la pausa pedida por el usuario: el motor sigue en DOWNLOADING.
+            if raw_state == "downloading" && d.state == "paused" {
+                final_state = "paused".to_string();
+            }
             // Fallback: some tiny downloads finish so fast that WebView2 never delivers
             // StateChanged(COMPLETED). If the file already has all the bytes, finish it.
-            if state_text == "downloading" && received > 0 && total > 0 && received >= total {
+            if final_state == "downloading" && received > 0 && total > 0 && received >= total {
                 if let Ok(meta) = std::fs::metadata(&d.path) {
                     if meta.len() >= total as u64 {
-                        state_text = "completed";
+                        final_state = "completed".to_string();
                     }
                 }
             }
             let was_completed = d.state == "completed";
-            d.state = state_text.to_string();
+            d.state = final_state.clone();
             d.received_bytes = received.max(0) as u64;
             d.total_bytes = total.max(0) as u64;
-            if state_text == "completed" && !was_completed {
+            d.can_resume = can_resume.as_bool();
+            if final_state == "completed" && !was_completed {
                 completed_name = Some(d.file_name.clone());
             }
         }
-        if state_text != "downloading" {
+        let state_text = final_state.as_str();
+        let keep_operation = state_text == "downloading" || state_text == "paused" || (state_text == "interrupted" && can_resume.as_bool());
+        if !keep_operation {
             let _ = a.store.save();
             a.download_ops.remove(&id);
         }
         (a.store.data.downloads.clone(), a.chrome.webview.clone(), completed_name)
     };
+    let state_text = downloads.iter().find(|d| d.id == id).map(|d| d.state.clone()).unwrap_or_else(|| raw_state.to_string());
     let payload = json!({"type":"downloads","downloads": downloads});
     engine::post_json(&chrome, &payload.to_string());
     if let Some(name) = completed_name {
@@ -605,6 +945,196 @@ pub fn refresh_download(app: &Rc<RefCell<App>>, id: u64) {
     if let Some(op) = op {
         sync_download_state(app, id, &op);
     }
+}
+
+/// JavaScript run inside a page just before its WebView2 view is released.
+/// It captures only what is needed to put the tab back where it was: scroll
+/// position, current media timestamp and non-password form values.
+const SLEEP_CAPTURE_JS: &str = r#"(function(){
+  try {
+    var med = null;
+    var ms = document.querySelectorAll('video,audio');
+    for (var i = 0; i < ms.length; i++) {
+      var m = ms[i];
+      var src = m.currentSrc || m.src || '';
+      if (src || m.currentTime > 0) {
+        med = {src: src, time: Number(m.currentTime) || 0, paused: !!m.paused, muted: !!m.muted, volume: (typeof m.volume === 'number' ? Number(m.volume) : 1)};
+        if (!m.paused && src) break;
+      }
+    }
+    var fields = [];
+    var els = document.querySelectorAll('input,textarea,select');
+    for (var j = 0; j < els.length && fields.length < 60; j++) {
+      var e = els[j];
+      var type = (e.type || '').toLowerCase();
+      if (type === 'password' || type === 'hidden' || type === 'file' || type === 'submit' || type === 'button' || type === 'reset') continue;
+      if ('checked' in e && (type === 'checkbox' || type === 'radio')) {
+        if (e.checked) fields.push({index: j, name: e.name || '', value: String(e.value || ''), checked: true});
+        continue;
+      }
+      var v = e.value;
+      if (v === undefined || v === null || v === '') continue;
+      if (String(v).length > 2000) continue;
+      fields.push({index: j, name: e.name || '', value: String(v), checked: false});
+    }
+    return {url: location.href, title: document.title, scroll_x: window.scrollX || 0, scroll_y: window.scrollY || 0, media: med, fields: fields};
+  } catch (e) {
+    return {scroll_x: 0, scroll_y: 0, media: null, fields: []};
+  }
+})()"#;
+
+fn build_restore_script(resume_json: &str, fields_json: &str) -> String {
+    format!(
+        r#"(function(){{
+  var r = {resume_json};
+  var fields = {fields_json};
+  function applyFields() {{
+    try {{
+      var els = document.querySelectorAll('input,textarea,select');
+      (fields || []).forEach(function(f) {{
+        var e = els[f.index];
+        if (!e) return;
+        var type = (e.type || '').toLowerCase();
+        if (type === 'password' || type === 'hidden' || type === 'file') return;
+        if (f.name && e.name && f.name !== e.name) return;
+        if ('checked' in e && (type === 'checkbox' || type === 'radio')) {{ e.checked = !!f.checked; }}
+        else if (e.value !== f.value) {{
+          e.value = f.value;
+          try {{ e.dispatchEvent(new Event('input', {{bubbles: true}})); e.dispatchEvent(new Event('change', {{bubbles: true}})); }} catch (err) {{}}
+        }}
+      }});
+    }} catch (e) {{}}
+  }}
+  function applyScroll() {{
+    try {{ window.scrollTo(r.scroll_x || 0, r.scroll_y || 0); }} catch (e) {{}}
+  }}
+  applyFields();
+  applyScroll();
+  setTimeout(applyScroll, 350);
+  var mediaSets = 0;
+  var timer = setInterval(function() {{
+    if (!r.media_src && !((r.media_time || 0) > 0.5)) {{ if (mediaSets > 4) clearInterval(timer); mediaSets++; return; }}
+    var list = document.querySelectorAll('video,audio');
+    for (var i = 0; i < list.length; i++) {{
+      var m = list[i];
+      var src = m.currentSrc || m.src || '';
+      var matches = !r.media_src || src === r.media_src || src.indexOf(r.media_src) === 0 || r.media_src.indexOf(src) === 0;
+      if (!matches) continue;
+      try {{
+        if (mediaSets === 0) {{
+          if (r.media_volume !== undefined && r.media_volume !== null) m.volume = Math.max(0, Math.min(1, r.media_volume));
+          m.muted = !!r.media_muted;
+        }}
+        if ((r.media_time || 0) > 0.5 && (m.currentTime < 0.25 || Math.abs(m.currentTime - r.media_time) > 2.5)) m.currentTime = r.media_time;
+        if (mediaSets === 0 && !r.media_paused) {{ var p = m.play(); if (p && p.catch) p.catch(function() {{}}); }}
+        mediaSets++;
+        if (mediaSets > 4) {{ clearInterval(timer); return; }}
+      }} catch (e) {{}}
+      return;
+    }}
+    mediaSets++;
+    if (mediaSets > 36) clearInterval(timer);
+  }}, 500);
+}})()"#
+    )
+}
+
+fn apply_resume_after_navigation(app: &Rc<RefCell<App>>, tab_id: u64, webview: &ICoreWebView2) {
+    let (resume, fields) = {
+        let mut a = app.borrow_mut();
+        let taken = if let Some(t) = find_tab_mut(&mut a, tab_id) {
+            (t.resume.take(), t.saved_fields.take())
+        } else {
+            (None, None)
+        };
+        if taken.0.is_some() {
+            // El estado de reanudación ya se consumió: que no vuelva a guardarse en la sesión.
+            a.save_session();
+        }
+        taken
+    };
+    let Some(resume) = resume else {
+        return;
+    };
+    let resume_json = serde_json::to_string(&resume).unwrap_or_else(|_| "{}".into());
+    let fields_json = fields.map(|v| v.to_string()).unwrap_or_else(|| "[]".into());
+    let script = build_restore_script(&resume_json, &fields_json);
+    debug_log(&format!(
+        "restore tab={tab_id} scroll={} media_time={:.2} paused={}",
+        resume.scroll_y, resume.media_time, resume.media_paused
+    ));
+    engine::execute_script(webview, &script);
+    // Refleja en la UI que el estado de reanudación ya se consumió.
+    push_tabs(app);
+}
+
+fn resume_from_capture(capture: &Option<Value>) -> (Option<ResumeState>, Option<Value>) {
+    let Some(v) = capture else {
+        return (None, None);
+    };
+    let mut r = ResumeState {
+        scroll_x: v.get("scroll_x").and_then(|x| x.as_f64()).unwrap_or(0.0),
+        scroll_y: v.get("scroll_y").and_then(|x| x.as_f64()).unwrap_or(0.0),
+        captured_at: now_ms(),
+        ..Default::default()
+    };
+    if let Some(m) = v.get("media").filter(|m| m.is_object()) {
+        r.media_src = m.get("src").and_then(|x| x.as_str()).unwrap_or("").to_string();
+        r.media_time = m.get("time").and_then(|x| x.as_f64()).unwrap_or(0.0);
+        r.media_paused = m.get("paused").and_then(|x| x.as_bool()).unwrap_or(true);
+        r.media_muted = m.get("muted").and_then(|x| x.as_bool()).unwrap_or(false);
+        r.media_volume = m.get("volume").and_then(|x| x.as_f64()).unwrap_or(1.0);
+    }
+    let fields = v.get("fields").cloned().filter(|f| f.as_array().map(|a| !a.is_empty()).unwrap_or(false));
+    (Some(r), fields)
+}
+
+/// Finish putting a tab to sleep. Runs on the event loop (never inside a
+/// WebView2 callback) because it closes the content controller.
+pub fn finish_sleep(app: &Rc<RefCell<App>>, tab_id: u64, reply_to: Option<u64>, capture: Option<Value>) {
+    let pending = {
+        let mut a = app.borrow_mut();
+        a.sleep_pending.remove(&tab_id)
+    };
+    if pending.is_none() {
+        debug_log(&format!("finish_sleep ignored (no pending) tab={tab_id}"));
+        return;
+    }
+    let exists = {
+        let mut a = app.borrow_mut();
+        let exists = a.tabs.iter().any(|t| t.id == tab_id);
+        if exists {
+            let (resume, fields) = resume_from_capture(&capture);
+            if let Some(t) = find_tab_mut(&mut a, tab_id) {
+                if let Some(r) = resume {
+                    t.resume = Some(r);
+                }
+                if fields.is_some() {
+                    t.saved_fields = fields;
+                }
+                t.sleeping = true;
+                t.loading = false;
+                t.error = None;
+                t.memory_bytes = 0;
+            }
+            close_view(&mut a, tab_id);
+            let _ = a.store.save();
+        }
+        a.save_session();
+        exists
+    };
+    let payload = if exists {
+        json!({"type":"reply","id": reply_to.unwrap_or(0), "ok": true, "data": {"sleeping": true, "id": tab_id}})
+    } else {
+        json!({"type":"reply","id": reply_to.unwrap_or(0), "ok": false, "error": "Pestaña no encontrada"})
+    };
+    if let Some(id) = reply_to {
+        let mut p = payload;
+        p["id"] = json!(id);
+        post_to_ui(app, &p);
+    }
+    push_tabs(app);
+    debug_log(&format!("tab slept tab={tab_id} exists={exists}"));
 }
 
 fn install_content_handlers(
@@ -870,6 +1400,9 @@ fn install_content_handlers(
                             if success && !is_private {
                                 a.add_history(&final_url, &final_title);
                             }
+                            // Keep the saved session up to date when the user follows links,
+                            // not only when KAZE closes.
+                            a.save_session();
                             tabs_payload(&a)
                         };
                         let (chrome, active_title) = {
@@ -892,26 +1425,26 @@ fn install_content_handlers(
                             let sp = json!({"type":"stats","stats": stats});
                             engine::post_json(&chrome, &sp.to_string());
                         }
-                        // Re-apply page-level boosts and custom CSS after navigation.
+                        // Re-apply page-level boosts, custom CSS and any pending sleep
+                        // resume state after navigation.
                         if success {
                             if let Some(webview) = view {
-                                let (light, custom_css, dnt) = {
+                                let (filter, custom_css) = {
                                     let a = app.borrow();
                                     (
-                                        a.light_mute,
+                                        page_filter_value(&a.store.data.settings, a.light_mute),
                                         a.store.data.settings.custom_css.clone(),
-                                        true,
                                     )
                                 };
-                                let _ = dnt;
-                                if light {
-                                    engine::execute_script(&webview, "try{document.documentElement.style.filter='brightness(0.8) saturate(0.88)'}catch(e){}");
+                                if !filter.is_empty() {
+                                    apply_filter_to_webview(&webview, &filter);
                                 }
                                 if !custom_css.trim().is_empty() {
                                     let css = serde_json::to_string(&custom_css).unwrap_or_else(|_| "\"\"".into());
                                     let js = format!("(function(){{try{{var s=document.createElement('style');s.setAttribute('data-kaze-user-css','1');s.textContent={css};document.documentElement.appendChild(s);}}catch(e){{}}}})()");
                                     engine::execute_script(&webview, &js);
                                 }
+                                apply_resume_after_navigation(&app, tab_id, &webview);
                             }
                         }
                         Ok(())
@@ -922,7 +1455,9 @@ fn install_content_handlers(
         }
     }
 
-    // NewWindowRequested → open in a KAZE tab
+    // NewWindowRequested → KAZE tab for normal links; real WebView2 popup when the
+    // page asks for one with window features (OAuth / "Sign in with..." windows need
+    // window.opener to stay alive).
     {
         let proxy = { app.borrow().proxy.clone() };
         let mut token = 0;
@@ -934,13 +1469,32 @@ fn install_content_handlers(
                             let mut uri = PWSTR::null();
                             if args.Uri(&mut uri).is_ok() {
                                 let uri = engine::pwstr_to_string(uri);
-                                debug_log(&format!("NewWindowRequested tab={tab_id} uri={uri} private={private}"));
-                                let _ = args.SetHandled(true);
-                                let _ = proxy.send_event(AppEvent::NewTab {
-                                    url: uri,
-                                    private,
-                                    activate: true,
-                                });
+                                let mut wants_popup = false;
+                                if let Ok(features) = args.WindowFeatures() {
+                                    let mut has_size = windows::core::BOOL(0);
+                                    let mut w = 0u32;
+                                    let mut h = 0u32;
+                                    if features.HasSize(&mut has_size).is_ok() && has_size.as_bool() {
+                                        wants_popup = true;
+                                    }
+                                    if features.Width(&mut w).is_ok() && w > 0 {
+                                        wants_popup = true;
+                                    }
+                                    if features.Height(&mut h).is_ok() && h > 0 {
+                                        wants_popup = true;
+                                    }
+                                }
+                                debug_log(&format!("NewWindowRequested tab={tab_id} uri={uri} private={private} popup={wants_popup}"));
+                                if !wants_popup {
+                                    let _ = args.SetHandled(true);
+                                    let _ = proxy.send_event(AppEvent::NewTab {
+                                        url: uri,
+                                        private,
+                                        activate: true,
+                                    });
+                                }
+                                // For popups we deliberately leave Handled=false so WebView2 opens
+                                // its own window keeping window.opener and the OAuth flow intact.
                             }
                         }
                         Ok(())
@@ -1009,6 +1563,7 @@ fn install_content_handlers(
                                     received_bytes: 0,
                                     total_bytes: 0,
                                     started_at: now_ms(),
+                                    can_resume: false,
                                 },
                             );
                             a.download_ops.insert(id, op.clone());
@@ -1150,6 +1705,10 @@ pub fn open_tab(
             last_active: now_ms(),
             history: if internal { vec![resolved.clone()] } else { Vec::new() },
             history_index: 0,
+            sleeping: false,
+            memory_bytes: 0,
+            resume: None,
+            saved_fields: None,
         });
         if activate {
             a.active_tab = id;
@@ -1169,7 +1728,12 @@ fn activate_tab(app: &Rc<RefCell<App>>, id: u64) -> Result<(), String> {
         let has_view = a.views.contains_key(&id);
         let title = if let Some(t) = find_tab_mut(&mut a, id) {
             t.last_active = now_ms();
-            if !t.internal && !has_view {
+            // Clicking a sleeping tab wakes it up.
+            if t.sleeping {
+                t.sleeping = false;
+                t.loading = !t.internal;
+            }
+            if !t.internal && !has_view && !t.sleeping {
                 t.loading = true;
             }
             Some(t.title.clone())
@@ -1189,6 +1753,41 @@ fn activate_tab(app: &Rc<RefCell<App>>, id: u64) -> Result<(), String> {
     }
     schedule_sync(app);
     push_tabs(app);
+    Ok(())
+}
+
+fn wake_tab(app: &Rc<RefCell<App>>, id: u64) -> Result<(), String> {
+    let (found, internal, was_sleeping) = {
+        let a = app.borrow();
+        match find_tab(&a, id) {
+            Some(t) => (true, t.internal, t.sleeping),
+            None => (false, false, false),
+        }
+    };
+    if !found {
+        return Err("Pestaña no encontrada".into());
+    }
+    if internal {
+        return Ok(());
+    }
+    if was_sleeping {
+        {
+            let mut a = app.borrow_mut();
+            if let Some(t) = find_tab_mut(&mut a, id) {
+                t.sleeping = false;
+                t.loading = true;
+                t.error = None;
+                t.memory_bytes = 0;
+                t.last_active = now_ms();
+            }
+            a.active_tab = id;
+            let title = find_tab(&a, id).map(|t| t.title.clone()).unwrap_or_else(|| "KAZE".into());
+            let _ = a.window.set_title(&format!("{title} · KAZE"));
+            a.save_session();
+        }
+        schedule_sync(app);
+        push_tabs(app);
+    }
     Ok(())
 }
 
@@ -1230,6 +1829,10 @@ fn close_tab(app: &Rc<RefCell<App>>, id: u64) -> Result<(), String> {
                         last_active: now_ms(),
                         history: vec!["kaze://start".into()],
                         history_index: 0,
+                        sleeping: false,
+                        memory_bytes: 0,
+                        resume: None,
+                        saved_fields: None,
                     });
                     a.active_tab = new_id;
                 } else {
@@ -1237,7 +1840,7 @@ fn close_tab(app: &Rc<RefCell<App>>, id: u64) -> Result<(), String> {
                     let new_active = a.active_tab;
                     let has_view = a.views.contains_key(&new_active);
                     if let Some(t) = find_tab_mut(&mut a, new_active) {
-                        if !t.internal && !has_view {
+                        if !t.internal && !has_view && !t.sleeping {
                             t.loading = true;
                         }
                     }
@@ -1263,6 +1866,10 @@ fn navigate_tab(app: &Rc<RefCell<App>>, input: &str, tab_id: Option<u64>) -> Res
             t.internal = internal;
             t.error = None;
             t.loading = !internal;
+            // Navegar explícitamente a una dirección saca la pestaña del modo Sleep.
+            t.sleeping = false;
+            t.resume = None;
+            t.saved_fields = None;
             if internal {
                 t.title = url::internal_title(&resolved).to_string();
                 t.history = vec![resolved.clone()];
@@ -1335,18 +1942,51 @@ fn apply_zoom(app: &Rc<RefCell<App>>, action: &str, value: Option<f64>) -> Resul
     Ok(new_zoom)
 }
 
-fn apply_page_light(app: &Rc<RefCell<App>>, on: bool) {
-    let wv = {
+/// CSS filter applied to web pages for Light Mute + Eye Support.
+fn page_filter_value(settings: &Settings, light_mute: bool) -> String {
+    let mut parts: Vec<String> = Vec::new();
+    let mut brightness = settings.eye_brightness.clamp(50, 130) as f64 / 100.0;
+    let contrast = settings.eye_contrast.clamp(80, 130) as f64 / 100.0;
+    if light_mute {
+        brightness *= 0.8;
+    }
+    if (brightness - 1.0).abs() > 0.001 || light_mute {
+        parts.push(format!("brightness({brightness:.2})"));
+    }
+    if (contrast - 1.0).abs() > 0.001 {
+        parts.push(format!("contrast({contrast:.2})"));
+    }
+    match settings.eye_tint.as_str() {
+        "warm" => parts.push("sepia(0.38)".into()),
+        "gray" => parts.push("grayscale(1)".into()),
+        "night" => {
+            parts.push("sepia(0.20)".into());
+            parts.push("hue-rotate(165deg)".into());
+        }
+        _ => {}
+    }
+    if light_mute {
+        parts.push("saturate(0.88)".into());
+    }
+    parts.join(" ")
+}
+
+fn apply_filter_to_webview(webview: &ICoreWebView2, filter: &str) {
+    let lit = serde_json::to_string(filter).unwrap_or_else(|_| "\"\"".into());
+    let js = format!("try{{document.documentElement.style.filter={lit}}}catch(e){{}}");
+    engine::execute_script(webview, &js);
+}
+
+fn apply_page_eye_all(app: &Rc<RefCell<App>>) {
+    let (filter, views) = {
         let a = app.borrow();
-        a.views.get(&a.active_tab).map(|v| v.webview.clone())
+        (
+            page_filter_value(&a.store.data.settings, a.light_mute),
+            a.views.values().map(|v| v.webview.clone()).collect::<Vec<_>>(),
+        )
     };
-    if let Some(webview) = wv {
-        let js = if on {
-            "try{document.documentElement.style.filter='brightness(0.8) saturate(0.88)'}catch(e){}"
-        } else {
-            "try{document.documentElement.style.filter=''}catch(e){}"
-        };
-        engine::execute_script(&webview, js);
+    for webview in views {
+        apply_filter_to_webview(&webview, &filter);
     }
 }
 
@@ -1448,6 +2088,7 @@ const DEFERRED_REPLY: &str = "__KAZE_DEFERRED__";
 fn dispatch(app: &Rc<RefCell<App>>, cmd: &str, args: &Value, request_id: Option<u64>) -> Result<Value, String> {
     match cmd {
         "ready" | "ui_ready" => {
+            debug_log("perf: ui ready");
             emit_bootstrap(app);
             Ok(json!(true))
         }
@@ -1513,6 +2154,17 @@ fn dispatch(app: &Rc<RefCell<App>>, cmd: &str, args: &Value, request_id: Option<
             if action == "home" {
                 let homepage = { app.borrow().store.data.settings.homepage.clone() };
                 return navigate_tab(app, &homepage, None).map(|_| json!(true));
+            }
+            if action == "reload" {
+                let active = { app.borrow().active_tab };
+                let sleeping = {
+                    let a = app.borrow();
+                    find_tab(&a, active).map(|t| t.sleeping).unwrap_or(false)
+                };
+                if sleeping {
+                    wake_tab(app, active)?;
+                    return Ok(json!(true));
+                }
             }
             let view = {
                 let a = app.borrow();
@@ -1629,6 +2281,80 @@ fn dispatch(app: &Rc<RefCell<App>>, cmd: &str, args: &Value, request_id: Option<
             push_tabs(app);
             Ok(json!({"muted": muted}))
         }
+        "tab_sleep" => {
+            let id = args.get("id").and_then(|v| v.as_u64()).unwrap_or_else(|| app.borrow().active_tab);
+            let (exists, internal, private, sleeping, has_view, webview) = {
+                let a = app.borrow();
+                match find_tab(&a, id) {
+                    Some(t) => (
+                        true,
+                        t.internal,
+                        t.private,
+                        t.sleeping,
+                        a.views.contains_key(&id),
+                        a.views.get(&id).map(|v| v.webview.clone()),
+                    ),
+                    None => (false, false, false, false, false, None),
+                }
+            };
+            if !exists {
+                return Err("Pestaña no encontrada".into());
+            }
+            if internal {
+                return Err("Las páginas internas de KAZE no tienen vista WebView2 que dormir".into());
+            }
+            if private {
+                return Err("Las pestañas privadas no se duermen: ciérralas para descartar sus datos".into());
+            }
+            if sleeping {
+                return Ok(json!({"sleeping": true, "id": id}));
+            }
+            if !has_view || webview.is_none() {
+                {
+                    let mut a = app.borrow_mut();
+                    if let Some(t) = find_tab_mut(&mut a, id) {
+                        t.sleeping = true;
+                        t.loading = false;
+                        t.memory_bytes = 0;
+                    }
+                    a.save_session();
+                }
+                push_tabs(app);
+                return Ok(json!({"sleeping": true, "id": id}));
+            }
+            let webview = webview.unwrap();
+            {
+                let mut a = app.borrow_mut();
+                a.sleep_pending.insert(id, request_id);
+            }
+            let proxy = { app.borrow().proxy.clone() };
+            engine::execute_script_async(&webview, SLEEP_CAPTURE_JS, move |outcome| {
+                let capture = outcome.ok().and_then(|raw| serde_json::from_str::<Value>(&raw).ok());
+                let _ = proxy.send_event(AppEvent::FinishSleep {
+                    tab_id: id,
+                    reply_to: request_id,
+                    capture,
+                });
+            });
+            // Si la página está tan ocupada que no responde al script, dormimos igualmente
+            // (conservando URL y título) en lugar de dejar la petición colgada.
+            let fallback_proxy = { app.borrow().proxy.clone() };
+            std::thread::spawn(move || {
+                std::thread::sleep(std::time::Duration::from_millis(3500));
+                let _ = fallback_proxy.send_event(AppEvent::FinishSleep {
+                    tab_id: id,
+                    reply_to: request_id,
+                    capture: None,
+                });
+            });
+            Ok(json!(DEFERRED_REPLY))
+        }
+        "tab_wake" => {
+            let id = args.get("id").and_then(|v| v.as_u64()).unwrap_or_else(|| app.borrow().active_tab);
+            wake_tab(app, id)?;
+            Ok(json!({"sleeping": false, "id": id}))
+        }
+        "tab_memory" => request_tab_memory(app, request_id),
         "tab_reorder" => {
             let id = args.get("id").and_then(|v| v.as_u64()).unwrap_or(0);
             let to = args.get("to").and_then(|v| v.as_u64()).unwrap_or(0) as usize;
@@ -1716,11 +2442,44 @@ fn dispatch(app: &Rc<RefCell<App>>, cmd: &str, args: &Value, request_id: Option<
         "downloads_clear" => {
             {
                 let mut a = app.borrow_mut();
-                a.store.data.downloads.retain(|d| d.state == "downloading");
+                a.store.data.downloads.retain(|d| matches!(d.state.as_str(), "downloading" | "paused"));
                 let _ = a.store.save();
             }
             push_data(app, "downloads", "downloads");
             Ok(json!(true))
+        }
+        "download_action" => {
+            let id = args.get("id").and_then(|v| v.as_u64()).unwrap_or(0);
+            let action = args.get("action").and_then(|v| v.as_str()).unwrap_or("");
+            let op = {
+                let a = app.borrow();
+                a.download_ops.get(&id).cloned()
+            }
+            .ok_or_else(|| "La descarga ya no está activa".to_string())?;
+            match action {
+                "pause" => {
+                    unsafe { op.Pause() }.map_err(|e| format!("No se pudo pausar la descarga: {e}"))?;
+                    let mut a = app.borrow_mut();
+                    if let Some(d) = a.store.data.downloads.iter_mut().find(|d| d.id == id) {
+                        d.state = "paused".into();
+                    }
+                    let _ = a.store.save();
+                }
+                "resume" => {
+                    unsafe { op.Resume() }.map_err(|e| format!("No se pudo reanudar la descarga: {e}"))?;
+                    let mut a = app.borrow_mut();
+                    if let Some(d) = a.store.data.downloads.iter_mut().find(|d| d.id == id) {
+                        d.state = "downloading".into();
+                    }
+                    let _ = a.store.save();
+                }
+                "cancel" => {
+                    unsafe { op.Cancel() }.map_err(|e| format!("No se pudo cancelar la descarga: {e}"))?;
+                }
+                _ => return Err("Acción de descarga desconocida".into()),
+            }
+            sync_download_state(app, id, &op);
+            Ok(json!({"ok": true}))
         }
         "note_add" => {
             let title = args.get("title").and_then(|v| v.as_str()).unwrap_or("Nota").to_string();
@@ -1930,6 +2689,10 @@ fn dispatch(app: &Rc<RefCell<App>>, cmd: &str, args: &Value, request_id: Option<
                         last_active: now_ms(),
                         history: vec!["kaze://start".into()],
                         history_index: 0,
+                        sleeping: false,
+                        memory_bytes: 0,
+                        resume: None,
+                        saved_fields: None,
                     });
                     a.active_tab = id;
                     id
@@ -1981,6 +2744,9 @@ fn dispatch(app: &Rc<RefCell<App>>, cmd: &str, args: &Value, request_id: Option<
                         let _ = v.controller.SetZoomFactor(zoom);
                     }
                 }
+            }
+            if key.starts_with("eye_") {
+                apply_page_eye_all(app);
             }
             push_data(app, "settings", "settings");
             Ok(json!(true))
@@ -2145,7 +2911,7 @@ fn dispatch(app: &Rc<RefCell<App>>, cmd: &str, args: &Value, request_id: Option<
         "light_mute" => {
             let on = args.get("enabled").and_then(|v| v.as_bool()).unwrap_or(false);
             app.borrow_mut().light_mute = on;
-            apply_page_light(app, on);
+            apply_page_eye_all(app);
             push_tabs(app);
             Ok(json!({"enabled": on}))
         }
@@ -2198,8 +2964,9 @@ fn dispatch(app: &Rc<RefCell<App>>, cmd: &str, args: &Value, request_id: Option<
             Ok(json!({"memory": mem, "views": views, "tabs": tabs}))
         }
         "set_default_browser" => {
+            let registered = register_browser();
             open_with_shell("ms-settings:defaultapps")?;
-            Ok(json!(true))
+            Ok(json!({"registered": registered.is_ok(), "detail": registered.err().unwrap_or_default()}))
         }
         "window_state" => {
             let (maximized, fullscreen) = {
@@ -2233,6 +3000,51 @@ fn dispatch(app: &Rc<RefCell<App>>, cmd: &str, args: &Value, request_id: Option<
         }
         _ => Err(format!("Comando desconocido: {cmd}")),
     }
+}
+
+/// Registra KAZE en HKCU como navegador disponible para Windows (para que aparezca
+/// en Configuración → Aplicaciones predeterminadas). Windows siempre exige que el
+/// usuario confirme allí la elección; esto no cambia las asociaciones a la fuerza.
+fn register_browser() -> Result<(), String> {
+    use std::os::windows::process::CommandExt;
+    const CREATE_NO_WINDOW: u32 = 0x08000000;
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    let exe_s = exe.to_string_lossy().to_string();
+    let icon = format!("{exe_s},0");
+    let command = format!("\"{exe_s}\"");
+    let base = r"HKCU\Software\Clients\StartMenuInternet\KAZE";
+    let cap = format!(r"{base}\Capabilities");
+    let mut entries: Vec<(String, Option<&str>, String)> = vec![
+        (base.to_string(), None, "KAZE".into()),
+        (format!(r"{base}\DefaultIcon"), None, icon.clone()),
+        (format!(r"{base}\shell\open\command"), None, command.clone()),
+        (cap.clone(), Some("ApplicationName"), "KAZE".into()),
+        (cap.clone(), Some("ApplicationDescription"), "KAZE - navegador ligero y sereno".into()),
+        (cap.clone(), Some("ApplicationIcon"), icon),
+        (format!(r"{cap}\URLAssociations"), Some("http"), "KAZE".into()),
+        (format!(r"{cap}\URLAssociations"), Some("https"), "KAZE".into()),
+        (r"HKCU\Software\RegisteredApplications".to_string(), Some("KAZE"), r"Software\Clients\StartMenuInternet\KAZE\Capabilities".into()),
+        (r"HKCU\Software\Classes\KAZE".to_string(), None, "KAZE Document".into()),
+        (r"HKCU\Software\Classes\KAZE\shell\open\command".to_string(), None, command),
+    ];
+    // Also advertise .htm/.html in the "open with" list without stealing associations.
+    entries.push((format!(r"{cap}\FileAssociations"), Some(".htm"), "KAZE".into()));
+    entries.push((format!(r"{cap}\FileAssociations"), Some(".html"), "KAZE".into()));
+    for (key, name, value) in entries {
+        let mut cmd = std::process::Command::new("reg.exe");
+        cmd.arg("add").arg(&key);
+        match name {
+            Some(n) => { cmd.arg("/v").arg(n); }
+            None => { cmd.arg("/ve"); }
+        }
+        cmd.arg("/t").arg("REG_SZ").arg("/d").arg(&value).arg("/f");
+        cmd.creation_flags(CREATE_NO_WINDOW);
+        let out = cmd.output().map_err(|e| format!("No se pudo ejecutar reg.exe: {e}"))?;
+        if !out.status.success() {
+            return Err(format!("No se pudo registrar KAZE en el Registro de Windows ({key})"));
+        }
+    }
+    Ok(())
 }
 
 fn open_with_shell(target: &str) -> Result<(), String> {

@@ -16,8 +16,9 @@
     tabs: [],
     active_tab: 0,
     memory: { working_set_mb: 0, private_mb: 0, peak_mb: 0 },
+    tabMemory: {},
     views: 0,
-    version: '0.1.0',
+    version: '0.2.0',
     engine_version: '',
     paths: {},
     noise_mute: false,
@@ -114,6 +115,16 @@
     const s = String(text || 'k');
     for (let i = 0; i < s.length; i++) sum += s.charCodeAt(i);
     return tones[sum % tones.length];
+  };
+
+  Kaze.formatDuration = function (seconds) {
+    let s = Math.max(0, Math.round(Number(seconds) || 0));
+    const h = Math.floor(s / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    const sec = s % 60;
+    const pad = (x) => (x < 10 ? '0' + x : '' + x);
+    if (h > 0) return h + ':' + pad(m) + ':' + pad(sec);
+    return m + ':' + pad(sec);
   };
 
   Kaze.formatBytes = function (n) {

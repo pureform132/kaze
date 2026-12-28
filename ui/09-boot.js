@@ -37,18 +37,31 @@
         Kaze.state.active_tab = msg.active_tab;
         if (msg.active_workspace) Kaze.state.active_workspace = msg.active_workspace;
         const newTab = Kaze.state.tabs.find((t) => t.id === msg.active_tab) || null;
-        const prevView = prevTab ? (prevTab.internal ? prevTab.url : 'external') : null;
-        const newView = newTab ? (newTab.internal ? newTab.url : 'external') : null;
+        const viewKey = (t) => (t ? (t.internal ? 'internal:' + t.url : (t.sleeping ? 'sleep:' : 'web:') + t.url) : null);
+        const prevView = viewKey(prevTab);
+        const newView = viewKey(newTab);
+        const tabChanged = prevActive !== msg.active_tab;
+        if (tabChanged && Kaze.ui.addressOpen) Kaze.closeAddress();
         Kaze.applySettings();
         Kaze.renderTabs();
         Kaze.renderToolbar();
-        // Solo repintamos la vista interna si cambia la vista activa o su ruta.
+        // Solo repintamos la vista interna si cambia la vista activa o su ruta/estado.
         // Así una pestaña en segundo plano no interrumpe lo que escribes en Ajustes.
-        if (prevActive !== msg.active_tab || prevView !== newView || (newTab && newTab.internal && Kaze.ui.addressOpen === false && prevView === null)) {
+        if (tabChanged || prevView !== newView || (newTab && newTab.internal && Kaze.ui.addressOpen === false && prevView === null)) {
           Kaze.renderInternal();
         }
         updateWorkspaceChip();
         Kaze.syncContentVisibility();
+        if (tabChanged && newTab && newTab.internal && newTab.url === 'kaze://start' && !Kaze.ui.addressOpen) {
+          setTimeout(() => {
+            const hero = document.getElementById('hero-search-input');
+            if (hero && Kaze.state.tabs.some((t) => t.id === Kaze.state.active_tab && t.url === 'kaze://start')) hero.focus();
+          }, 70);
+        }
+        if (Kaze.refreshTabHover) Kaze.refreshTabHover();
+        if (Kaze.ui.tabHover && Kaze.ui.tabHover.id != null && Kaze.requestTabMemory) {
+          setTimeout(() => Kaze.requestTabMemory(), 450);
+        }
         if (Kaze.ui.addressOpen) Kaze.renderAddressOverlay();
         break;
       }
@@ -65,6 +78,7 @@
       case 'bookmarks':
         Kaze.state.bookmarks = msg.bookmarks || [];
         Kaze.renderToolbar();
+        Kaze.renderBookmarksBar();
         if (Kaze.ui.sidebar === 'bookmarks') Kaze.renderPanel();
         break;
       case 'history':
@@ -187,6 +201,7 @@
     Kaze.bindAddressInput();
     Kaze.bindFindBar();
     Kaze.bindGlobalKeys();
+    if (Kaze.bindTabHover) Kaze.bindTabHover();
 
     // Riel y panel
     document.getElementById('rail-scroll').addEventListener('click', (e) => {
@@ -206,17 +221,19 @@
     document.addEventListener('visibilitychange', () => { if (!document.hidden) Kaze.scheduleLayout(); });
   }
 
-  function boot() {
-    bindStaticUi();
+  function mountBonsai() {
     if (window.KazeBonsai) {
       try { window.KazeBonsai.mount(document.getElementById('bonsai-canvas')); } catch (e) { console.warn('Bonsái no disponible', e); }
     }
+  }
+
+  function boot() {
+    bindStaticUi();
     try {
       const mq = window.matchMedia('(prefers-color-scheme: dark)');
       if (mq && mq.addEventListener) mq.addEventListener('change', () => Kaze.applySettings());
     } catch (e) {}
     Kaze.onBootstrap = function () {
-      Kaze.applySettings();
       Kaze.renderAll();
     };
     if (window.chrome && window.chrome.webview) {
@@ -225,10 +242,13 @@
         if (typeof data === 'string') { try { data = JSON.parse(data); } catch (e) { return; } }
         handleMessage(data);
       });
-      // Pequeño respiro para que el DOM y el lienzo estén listos antes del primer estado
-      setTimeout(() => Kaze.notify('ready', {}), 30);
+      // La interfaz pide el estado de inmediato; el bonsái se monta justo después para
+      // que la primera ventana esté usable cuanto antes.
+      Kaze.notify('ready', {});
+      requestAnimationFrame(() => setTimeout(mountBonsai, 0));
     } else {
       // Vista previa fuera de KAZE: datos de muestra para inspección visual
+      mountBonsai();
       Kaze.applySettings();
       Kaze.renderAll();
     }

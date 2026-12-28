@@ -240,6 +240,7 @@
         </div>
         <div class="card">
           <div class="setting-group-title">Movimiento y fondo</div>
+          ${controlToggle('show_bookmarks_bar', 'Barra de marcadores', 'Muestra tus marcadores debajo de la barra de direcciones, siempre a un clic.', s.show_bookmarks_bar)}
           ${controlSegmented('wind_level', 'Ventisca del bonsái', 'Intensidad del viento que mece el árbol y las partículas.', [[0, 'En calma'], [1, 'Brisa'], [2, 'Ventisca'], [3, 'Ventarrón']], s.wind_level)}
           ${controlToggle('bonsai', 'Bonsái de fondo', 'Escena pixel art animada como fondo del navegador.', s.bonsai !== false)}
           ${controlToggle('animations', 'Animaciones de la interfaz', 'Transiciones suaves en botones, pestañas y paneles.', s.animations !== false)}
@@ -436,7 +437,36 @@
     const tab = Kaze.activeTab();
     if (!tab || !tab.internal) {
       document.body.classList.add('external-active');
-      view.innerHTML = `<div class="external-placeholder"><div class="ep-card glass"><div style="display:grid;place-items:center">${Kaze.icon('wind', 28)}</div><div class="ep-title">El viento sigue cargando…</div><div class="ep-url">${Kaze.esc(tab ? tab.url : '')}</div><div class="ep-actions"><button class="btn btn-ghost btn-sm" id="ep-reload">${Kaze.icon('reload', 14)} Recargar</button><button class="btn btn-ghost btn-sm" id="ep-stop">${Kaze.icon('x', 14)} Volver al inicio</button></div></div></div>`;
+      if (tab && tab.sleeping) {
+        const resume = tab.resume || {};
+        const facts = [
+          `<span class="sleep-fact">${Kaze.icon('cpu', 12)} <b>0 MB</b> en uso</span>`,
+          Number(resume.scroll_y) > 20 ? `<span class="sleep-fact">${Kaze.icon('layers', 12)} Scroll guardado</span>` : '',
+          Number(resume.media_time) > 0.5 ? `<span class="sleep-fact">${Kaze.icon('play', 12)} Vídeo en <b>${Kaze.formatDuration(resume.media_time)}</b></span>` : '',
+        ].filter(Boolean).join('');
+        view.innerHTML = `<div class="sleep-screen"><div class="sleep-card">
+          <div class="sleep-orb">${Kaze.icon('moon', 26)}</div>
+          <h2 class="sleep-title">Pestaña en reposo</h2>
+          <div class="sleep-tabname">${Kaze.esc(Kaze.tabTitle(tab))}</div>
+          <div class="sleep-url">${Kaze.esc(tab.url || '')}</div>
+          <div class="sleep-facts">${facts}</div>
+          <div class="sleep-actions">
+            <button class="btn btn-accent btn-sm" id="sleep-wake">${Kaze.icon('play', 14)} Reanudar pestaña</button>
+            <button class="btn btn-ghost btn-sm" id="sleep-go-start">${Kaze.icon('home', 14)} Ir al inicio</button>
+          </div>
+          <p class="sleep-hint">Se liberó su vista WebView2 sin cerrar la pestaña. Al reanudar se restaura el scroll, los campos y la posición del vídeo.</p>
+        </div></div>`;
+        const wake = document.getElementById('sleep-wake');
+        if (wake) wake.addEventListener('click', async () => {
+          wake.disabled = true;
+          try { await Kaze.wakeTab(tab.id); Kaze.toast('Reanudando pestaña…', 'info'); }
+          catch (e) { wake.disabled = false; Kaze.toast(e.message, 'error'); }
+        });
+        const goStart = document.getElementById('sleep-go-start');
+        if (goStart) goStart.addEventListener('click', () => Kaze.navigate('kaze://start'));
+        return;
+      }
+      view.innerHTML = `<div class="external-placeholder"><div class="ep-card glass"><div style="display:grid;place-items:center;height:30px"><span class="spinner" style="color:var(--accent-strong)"></span></div><div class="ep-title">Cargando la página…</div><div class="ep-url">${Kaze.esc(tab ? tab.url : '')}</div><div class="ep-actions"><button class="btn btn-ghost btn-sm" id="ep-reload">${Kaze.icon('reload', 14)} Recargar</button><button class="btn btn-ghost btn-sm" id="ep-stop">${Kaze.icon('x', 14)} Volver al inicio</button></div></div></div>`;
       const r = document.getElementById('ep-reload');
       if (r) r.addEventListener('click', () => Kaze.send('nav', { action: 'reload' }));
       const s = document.getElementById('ep-stop');

@@ -45,6 +45,10 @@ pub struct Settings {
     pub ai_base_url: String,
     pub ai_model: String,
     pub ai_api_key: String,
+    /// Eye Support: page filter controls (Opera Air parity).
+    pub eye_brightness: u8,
+    pub eye_contrast: u8,
+    pub eye_tint: String,
 }
 
 impl Default for Settings {
@@ -58,14 +62,14 @@ impl Default for Settings {
             wind_level: 2,
             bonsai: true,
             greeting_name: String::new(),
-            startup: "start".into(),
+            startup: "restore".into(),
             homepage: "kaze://start".into(),
             search_engine: "duckduckgo".into(),
             search_custom: "https://duckduckgo.com/?q=%s".into(),
             ad_block: true,
             tracker_block: true,
             dnt: true,
-            memory_mode: "ultra".into(),
+            memory_mode: "balanced".into(),
             proxy_enabled: false,
             proxy_host: String::new(),
             proxy_port: 8080,
@@ -95,6 +99,9 @@ impl Default for Settings {
             ai_base_url: "https://api.openai.com/v1".into(),
             ai_model: "gpt-4o-mini".into(),
             ai_api_key: String::new(),
+            eye_brightness: 100,
+            eye_contrast: 100,
+            eye_tint: "none".into(),
         }
     }
 }
@@ -125,6 +132,8 @@ pub struct DownloadEntry {
     pub received_bytes: u64,
     pub total_bytes: u64,
     pub started_at: u64,
+    #[serde(default)]
+    pub can_resume: bool,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, Default)]
@@ -169,12 +178,40 @@ pub struct Stats {
     pub boosts_used: u64,
 }
 
+/// Small, non-sensitive page state kept when a tab is put to sleep so it can
+/// resume at the same scroll position and media timestamp without keeping a
+/// WebView2 renderer process alive.
 #[derive(Clone, Debug, Serialize, Deserialize, Default)]
+pub struct ResumeState {
+    #[serde(default)]
+    pub scroll_x: f64,
+    #[serde(default)]
+    pub scroll_y: f64,
+    #[serde(default)]
+    pub media_src: String,
+    #[serde(default)]
+    pub media_time: f64,
+    #[serde(default)]
+    pub media_paused: bool,
+    #[serde(default)]
+    pub media_muted: bool,
+    #[serde(default)]
+    pub media_volume: f64,
+    #[serde(default)]
+    pub captured_at: u64,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, Default)]
+#[serde(default)]
 pub struct SessionTab {
     pub url: String,
     pub title: String,
     pub workspace: String,
     pub pinned: bool,
+    pub zoom: f64,
+    pub sleeping: bool,
+    pub resume: Option<ResumeState>,
+    pub active: bool,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -258,16 +295,34 @@ impl ProfileStore {
         let data = std::fs::read_to_string(&path)
             .ok()
             .and_then(|s| serde_json::from_str::<PersistedData>(&s).ok())
+            .or_else(|| {
+                // Si el último guardado se interrumpió, recupera la copia de seguridad.
+                std::fs::read_to_string(path.with_extension("json.bak"))
+                    .ok()
+                    .and_then(|s| serde_json::from_str::<PersistedData>(&s).ok())
+            })
             .unwrap_or_default();
         Self { path, data }
     }
 
+    /// Guardado atómico: escribe primero un archivo temporal, conserva la versión
+    /// anterior como `.bak` y sustituye el archivo principal al final.
     pub fn save(&self) -> Result<(), String> {
         if let Some(parent) = self.path.parent() {
             std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
         }
         let text = serde_json::to_string_pretty(&self.data).map_err(|e| e.to_string())?;
-        std::fs::write(&self.path, text).map_err(|e| e.to_string())
+        let tmp = self.path.with_extension("json.tmp");
+        let bak = self.path.with_extension("json.bak");
+        std::fs::write(&tmp, &text).map_err(|e| e.to_string())?;
+        if self.path.exists() {
+            let _ = std::fs::copy(&self.path, &bak);
+        }
+        if std::fs::rename(&tmp, &self.path).is_err() {
+            std::fs::write(&self.path, &text).map_err(|e| e.to_string())?;
+            let _ = std::fs::remove_file(&tmp);
+        }
+        Ok(())
     }
 }
 
@@ -278,7 +333,7 @@ mod tests {
     #[test]
     fn defaults_are_sane() {
         let d = PersistedData::default();
-        assert_eq!(d.settings.memory_mode, "ultra");
+        assert_eq!(d.settings.memory_mode, "balanced");
         assert!(d.settings.ad_block);
         assert_eq!(d.speed_dials.len(), 6);
         assert!(d.next_id > 6);

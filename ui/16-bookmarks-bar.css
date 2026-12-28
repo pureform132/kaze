@@ -1,0 +1,54 @@
+/* KAZE · barra de marcadores opcional, compacta y desplazable */
+body.has-bookmarks-bar { --top-h: 138px; }
+.bookmarks-bar {
+  height: 34px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 4px 5px 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  animation: fadeUp .22s var(--ease-wind) both;
+}
+.bookmarks-bar::-webkit-scrollbar { display: none; }
+.bm-chip {
+  height: 28px;
+  max-width: 190px;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 11px 0 5px;
+  border-radius: 999px;
+  background: rgba(var(--glass-tint), .38);
+  border: 1px solid var(--glass-border);
+  color: var(--ink-1);
+  transition: background .2s var(--ease-soft), transform .22s var(--ease-wind), box-shadow .22s, color .2s;
+}
+.bm-chip:hover { background: rgba(var(--glass-tint), .86); color: var(--ink-0); transform: translateY(-1px); box-shadow: 0 10px 22px -16px rgba(24, 62, 74, .55); }
+.bm-chip:active { transform: scale(.97); }
+.bm-dot {
+  width: 19px; height: 19px; border-radius: 7px; flex: none;
+  display: grid; place-items: center;
+  font-family: var(--font-display); font-size: 9px; font-weight: 700;
+  background: linear-gradient(140deg, var(--accent-soft), rgba(255, 255, 255, .6));
+  color: var(--accent-ink);
+  border: 1px solid rgba(255, 255, 255, .5);
+}
+.bm-dot.tone-moss { background: linear-gradient(140deg, #d6e8dd, #f6fbf7); color: #35604e; }
+.bm-dot.tone-sakura { background: linear-gradient(140deg, #f2dedd, #fdf7f6); color: #8a5558; }
+.bm-dot.tone-glacier { background: linear-gradient(140deg, #d6e7f2, #f7fbfd); color: #3b6381; }
+.bm-dot.tone-sand { background: linear-gradient(140deg, #ece1d2, #fbf7f1); color: #6d573d; }
+.bm-dot.tone-ink { background: linear-gradient(140deg, #d6e2e5, #f6fafb); color: #273f47; }
+html[data-theme="dark"] .bm-dot { border-color: rgba(255, 255, 255, .14); }
+.bm-title { font-size: 10.8px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bm-sep { width: 1px; height: 16px; background: var(--line-strong); flex: none; margin: 0 2px; }
+.bm-manage {
+  width: 27px; height: 27px; border-radius: 50%; flex: none;
+  display: grid; place-items: center;
+  color: var(--ink-2);
+  transition: background .2s, color .2s, transform .2s var(--ease-wind);
+}
+.bm-manage:hover { background: rgba(var(--glass-tint), .7); color: var(--ink-0); transform: translateY(-1px); }
+.bm-empty { font-size: 10.5px; font-weight: 600; color: var(--ink-2); padding-left: 4px; white-space: nowrap; }

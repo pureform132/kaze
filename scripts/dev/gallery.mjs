@@ -5,6 +5,7 @@ import { connect, sleep, waitForApp, exceptions } from '../cdp-client.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
+import { spawnSync } from 'node:child_process';
 
 const outDir = process.argv[2] || path.join(os.homedir(), 'Downloads', 'KAZE', 'docs', 'screenshots');
 fs.mkdirSync(outDir, { recursive: true });
@@ -106,13 +107,33 @@ await shot('13-address-overlay.png');
 await ev(`Kaze.closeAddress(); 1`);
 await wait(300);
 
-// Real page in the content WebView
+// Real page in the content WebView. Para que la captura incluya la página nativa
+// (que se dibuja por encima del WebView de la interfaz) se captura la ventana
+// completa con PrintWindow en lugar de usar Page.captureScreenshot.
+const captureWindow = (name) => {
+  const out = path.join(outDir, name);
+  const r = spawnSync('python', ['scripts/dev/capture_window.py', process.env.KAZE_PROCESS_NAME || 'KAZE.exe', out], { cwd: path.resolve(outDir, '..', '..'), encoding: 'utf8' });
+  if (r.status !== 0) throw new Error('No se pudo capturar la ventana: ' + (r.stderr || r.stdout));
+  console.log('shot', name);
+};
 await ev(`Kaze.navigate('https://example.com'); 1`);
 await waitFor(`Kaze.state.tabs.some(t=>t.id===Kaze.state.active_tab && t.url.startsWith('https://example.com') && !t.loading)`, 20000);
-await wait(500);
+await wait(700);
 await ev(`Kaze.closeSidebar(); 1`);
-await wait(300);
-await shot('14-start-after-example.png');
+await wait(350);
+captureWindow('14-external-page-example.png');
+
+// Tarjeta de hover con la RAM real de la pestaña
+await ev(`(() => { const t = document.querySelector('.tab.active'); if (t) t.dispatchEvent(new MouseEvent('mouseover', { bubbles: true })); return 1; })()`);
+await waitFor(`(() => { const m = Kaze.tabMemory && Kaze.tabMemory[String(Kaze.state.active_tab)]; return !!(m && m.live && m.bytes > 0); })()`, 15000);
+await wait(450);
+captureWindow('15-tab-hover-ram.png');
+
+// Pestaña en reposo (modo Sleep)
+await ev(`(() => { const b = document.querySelector('.tab-hover-btn.is-sleep'); if (b) b.click(); return 1; })()`);
+await waitFor(`Kaze.state.tabs.some(t => t.id === Kaze.state.active_tab && t.sleeping === true)`, 12000);
+await wait(900);
+captureWindow('16-sleep-screen.png');
 
 console.log('exceptions:', JSON.stringify(exceptions(c.events).filter((x) => !/favicon/i.test(x))));
 c.close();

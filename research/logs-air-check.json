@@ -48,7 +48,7 @@
     {
       "name": "Head Cleanse inicia (audio + UI)",
       "ok": true,
-      "detail": "{\"ui\":true,\"audio\":true,\"time\":\"58 s\"}"
+      "detail": "{\"ui\":true,\"audio\":true,\"time\":\"59 s\"}"
     },
     {
       "name": "Head Cleanse se detiene",
@@ -131,5 +131,5 @@
       "detail": ""
     }
   ],
-  "when": "2026-12-28T03:47:54.679Z"
+  "when": "2026-12-28T08:25:33.665Z"
 }

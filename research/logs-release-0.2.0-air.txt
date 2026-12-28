@@ -1,0 +1,27 @@
+PASS · KazeAudio disponible · true
+PASS · KazeBonsai disponible
+PASS · patrón 4·7·8 seleccionado
+PASS · duración 3 min seleccionada
+PASS · respiración inicia y avanza · {"running":true,"remain":179,"phase":"Inhala","count":"3","timer":"02:59"}
+PASS · respiración se detiene
+PASS · modo grounding 5·4·3·2·1 se muestra · Cosas que puedes ver
+PASS · grounding avanza de paso
+PASS · panel Boosts con Head Cleanse
+PASS · Head Cleanse inicia (audio + UI) · {"ui":true,"audio":true,"time":"59 s"}
+PASS · Head Cleanse se detiene
+PASS · binaurales se activan · {"active":true,"hz":6,"base":200,"volume":0.12}
+PASS · frecuencia binaural cambia a 10 Hz · 10
+PASS · binaurales se detienen
+PASS · Noise Mute activa
+PASS · Noise Mute desactiva
+PASS · Light Mute activa
+PASS · Light Mute desactiva
+PASS · paisaje Lluvia suena · {"id":"rain","playing":true,"volume":0.55,"remainingSeconds":0}
+PASS · cambia a Viento · wind
+PASS · temporizador 15 min
+PASS · detener paisaje
+PASS · editar nota
+PASS · eliminar nota
+PASS · crear pin
+PASS · enviar a My Flow
+SUMMARY: 26/26 passed

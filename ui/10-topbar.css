@@ -157,5 +157,5 @@ html[data-theme="dark"] .win-btn.win-close:hover { background: rgba(190, 88, 80,
 .find-bar .find-count { font-family: var(--font-mono); font-size: 10.5px; color: var(--ink-2); white-space: nowrap; }
 body.sidebar-open .find-bar { left: calc(var(--panel-left) + var(--panel-w) + 14px); }
 body.find-open { --find-offset: 50px; }
-body.find-open #content-slot { top: calc(var(--content-top) + var(--find-offset)) !important; }
+body.find-open #content-slot { top: var(--find-offset) !important; }
 body.find-open #internal-view { padding-top: 54px; }

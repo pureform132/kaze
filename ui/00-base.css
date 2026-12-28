@@ -119,10 +119,10 @@ img { display: block; max-width: 100%; }
 /* ---- Fondo ambiental + bonsái ---- */
 #bonsai-canvas {
   position: fixed;
-  top: 14px;
+  top: 0;
   left: 0;
   width: 100vw;
-  height: calc(100vh - 14px);
+  height: 100vh;
   z-index: 0;
   pointer-events: none;
   image-rendering: pixelated;

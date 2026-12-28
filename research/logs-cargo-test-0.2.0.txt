@@ -1,0 +1,18 @@
+warning: kaze@0.2.0: icon embedding skipped: Could not compile resource file
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 5.38s
+     Running unittests src\main.rs (target\debug\build\kaze/051945eb4c770755\out\kaze-051945eb4c770755.exe)
+
+running 10 tests
+test ai::tests::parses_urls ... ok
+test blocklist::tests::classifies_ads_and_trackers ... ok
+test blocklist::tests::parses_custom_domains ... ok
+test blocklist::tests::suffix_matching_is_label_aware ... ok
+test state::tests::defaults_are_sane ... ok
+test state::tests::ids_are_unique ... ok
+test url::tests::custom_engine_falls_back_when_template_invalid ... ok
+test url::tests::extracts_hosts ... ok
+test url::tests::resolves_domains_and_urls ... ok
+test url::tests::resolves_search_terms ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.58s
+

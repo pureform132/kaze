@@ -43,7 +43,7 @@
     {
       "name": "captura de pantalla de la página (Snapshot)",
       "ok": true,
-      "detail": "{\"path\":\"C:\\\\Users\\\\DAMSRIS NIBAL\\\\Pictures\\\\KAZE\\\\kaze-snapshot-1798428205313.png\"}"
+      "detail": "{\"path\":\"C:\\\\Users\\\\DAMSRIS NIBAL\\\\Pictures\\\\KAZE\\\\kaze-snapshot-1798446257214.png\"}"
     },
     {
       "name": "respuesta IPC tras snapshot (no se bloquea el hilo)",
@@ -108,7 +108,7 @@
     {
       "name": "exportar datos",
       "ok": true,
-      "detail": "C:\\Users\\DAMSRIS NIBAL\\Downloads\\kaze-backup-1798428223280.json"
+      "detail": "C:\\Users\\DAMSRIS NIBAL\\Downloads\\kaze-backup-1798446268929.json"
     },
     {
       "name": "filtro de anuncios/rastreadores bloquea peticiones",
@@ -116,5 +116,5 @@
       "detail": "{\"blocked\":3,\"stats\":{\"blocked_ads\":2,\"blocked_trackers\":1,\"boosts_used\":0,\"pages_visited\":2},\"url\":\"file:///C:/Users/DAMSRIS%20NIBAL/Downloads/KAZE/research/adblock-test.html\",\"error\":null}"
     }
   ],
-  "when": "2026-12-28T03:23:47.257Z"
+  "when": "2026-12-28T08:24:32.449Z"
 }

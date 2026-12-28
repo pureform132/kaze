@@ -43,22 +43,22 @@
     {
       "name": "descarga registrada por Rust",
       "ok": true,
-      "detail": "{\"file_name\":\"kaze-test-my6q52on.txt\",\"id\":14,\"path\":\"C:\\\\Users\\\\DAMSRIS NIBAL\\\\Downloads\\\\kaze-test-my6q52on.txt\",\"received_bytes\":28,\"started_at\":1798428938325,\"state\":\"completed\",\"total_bytes\":28,\"url\":\"http://127.0.0.1:8765/file-my6q52on.txt\"}"
+      "detail": "{\"can_resume\":false,\"file_name\":\"kaze-test-my70hdr7.txt\",\"id\":13,\"path\":\"C:\\\\Users\\\\DAMSRIS NIBAL\\\\Downloads\\\\kaze-test-my70hdr7.txt\",\"received_bytes\":28,\"started_at\":1798446288032,\"state\":\"completed\",\"total_bytes\":28,\"url\":\"http://127.0.0.1:8765/file-my70hdr7.txt\"}"
     },
     {
       "name": "archivo descargado en disco",
       "ok": true,
-      "detail": "C:\\Users\\DAMSRIS NIBAL\\Downloads\\kaze-test-my6q52on.txt"
+      "detail": "C:\\Users\\DAMSRIS NIBAL\\Downloads\\kaze-test-my70hdr7.txt"
     },
     {
       "name": "descarga completada",
       "ok": true,
-      "detail": "completed · C:\\Users\\DAMSRIS NIBAL\\Downloads\\kaze-test-my6q52on.txt"
+      "detail": "completed · C:\\Users\\DAMSRIS NIBAL\\Downloads\\kaze-test-my70hdr7.txt"
     },
     {
       "name": "contenido descargado correcto",
       "ok": true,
-      "detail": "KAZE download test my6q52on"
+      "detail": "KAZE download test my70hdr7"
     },
     {
       "name": "overlay de dirección se abre con sugerencias",
@@ -68,7 +68,7 @@
     {
       "name": "sugerencias filtran historial/marcadores",
       "ok": true,
-      "detail": "[{\"k\":\"search\",\"t\":\"Buscar «Página»\",\"u\":\"Página\"},{\"k\":\"history\",\"t\":\"Página Uno\",\"u\":\"http://127.0.0.1:8765/page1\"},{\"k\":\"history\",\"t\":\"Página Dos\",\"u\":\"http://127.0.0.1:8765/page2\"}]"
+      "detail": "[{\"k\":\"search\",\"t\":\"Buscar «Página»\",\"u\":\"Página\"},{\"k\":\"history\",\"t\":\"Página Dos\",\"u\":\"http://127.0.0.1:8765/page2\"},{\"k\":\"history\",\"t\":\"Página Uno\",\"u\":\"http://127.0.0.1:8765/page1\"}]"
     },
     {
       "name": "overlay de dirección se cierra",
@@ -86,5 +86,5 @@
       "detail": "{\"beforeReopen\":1,\"afterReopen\":2}"
     }
   ],
-  "when": "2026-12-28T03:35:45.825Z"
+  "when": "2026-12-28T08:24:51.832Z"
 }

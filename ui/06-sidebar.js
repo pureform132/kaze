@@ -84,6 +84,10 @@
     const ui = ensureUi();
     const noiseOn = !!Kaze.state.noise_mute;
     const lightOn = !!Kaze.state.light_mute;
+    const eyeB = Math.max(50, Math.min(130, Number(Kaze.state.settings.eye_brightness ?? 100)));
+    const eyeC = Math.max(80, Math.min(130, Number(Kaze.state.settings.eye_contrast ?? 100)));
+    const eyeTint = Kaze.state.settings.eye_tint || 'none';
+    const eyeActive = eyeB !== 100 || eyeC !== 100 || eyeTint !== 'none';
     const bC = ui.cleanse;
     const binaural = ui.binaural;
     body.innerHTML = `
@@ -111,7 +115,7 @@
         <p class="panel-card-desc">Dos tonos muy suaves, uno en cada oído. La diferencia entre ellos es la frecuencia que ves abajo.</p>
         <div class="binaural-row">
           <span class="k-mono" style="font-size:10px;color:var(--ink-2);flex:none">Frecuencia</span>
-          <input type="range" class="range" id="binaural-hz" min="1" max="20" step="1" value="${binaural.hz}">
+          <input type="range" class="range" id="binaural-hz" min="1" max="40" step="1" value="${binaural.hz}" style="--pct:${((Number(binaural.hz || 6) - 1) / 39 * 100).toFixed(0)}%">
           <span class="binaural-value" id="binaural-hz-val">${binaural.hz} Hz</span>
         </div>
         <div class="binaural-row" style="margin-top:6px">
@@ -143,6 +147,31 @@
         </div>
         <p class="panel-card-desc">Baja el brillo y la saturación de la página activa. Un filtro suave para leer sin que la pantalla grite.</p>
         <div class="panel-card-actions"><button class="btn ${lightOn ? 'btn-accent' : 'btn-ghost'} btn-sm" id="light-toggle">${Kaze.icon('eye', 14)} ${lightOn ? 'Quitar filtro' : 'Atenuar página'}</button></div>
+      </div>
+
+      <div class="panel-card boost-card" id="eye-card">
+        <div class="panel-card-head">
+          <div class="panel-card-icon">${Kaze.icon('sun', 16)}</div>
+          <h3 class="panel-card-title">Eye Support</h3>
+          <span class="boost-state ${eyeActive ? 'on' : ''}"><span class="dot"></span>${eyeActive ? 'Ajustado' : 'Normal'}</span>
+        </div>
+        <p class="panel-card-desc">Brillo, contraste y temperatura de la página. Se guarda y se aplica a cada web que abras.</p>
+        <div class="binaural-row">
+          <span class="k-mono" style="font-size:10px;color:var(--ink-2);flex:none;width:58px">Brillo</span>
+          <input type="range" class="range" id="eye-brightness" min="50" max="130" step="1" value="${eyeB}" style="--pct:${((eyeB - 50) / 80 * 100).toFixed(0)}%">
+          <span class="binaural-value" id="eye-brightness-val">${eyeB}%</span>
+        </div>
+        <div class="binaural-row" style="margin-top:6px">
+          <span class="k-mono" style="font-size:10px;color:var(--ink-2);flex:none;width:58px">Contraste</span>
+          <input type="range" class="range" id="eye-contrast" min="80" max="130" step="1" value="${eyeC}" style="--pct:${((eyeC - 80) / 50 * 100).toFixed(0)}%">
+          <span class="binaural-value" id="eye-contrast-val">${eyeC}%</span>
+        </div>
+        <div class="chip-row" style="margin-top:9px">
+          ${[['none', 'Normal'], ['warm', 'Cálido'], ['gray', 'Blanco y negro'], ['night', 'Nocturno']].map(([id, label]) => `<button class="chip ${eyeTint === id ? 'active' : ''}" data-eye-tint="${id}">${label}</button>`).join('')}
+        </div>
+        <div class="panel-card-actions">
+          <button class="btn btn-ghost btn-sm" id="eye-reset">${Kaze.icon('reload', 13)} Restablecer vista</button>
+        </div>
       </div>`;
 
     const start = body.querySelector('#cleanse-start');
@@ -178,10 +207,10 @@
     const hzVal = body.querySelector('#binaural-hz-val');
     if (hz) hz.addEventListener('input', () => {
       binaural.hz = Number(hz.value); hzVal.textContent = binaural.hz + ' Hz';
-      hz.style.setProperty('--pct', ((binaural.hz - 1) / 19 * 100) + '%');
+      hz.style.setProperty('--pct', ((binaural.hz - 1) / 39 * 100) + '%');
       if (binaural.active && window.KazeAudio) window.KazeAudio.startBinaural({ hz: binaural.hz, base: 200, volume: binaural.volume / 100, enabled: true });
     });
-    if (hz) hz.style.setProperty('--pct', ((binaural.hz - 1) / 19 * 100) + '%');
+    if (hz) hz.style.setProperty('--pct', ((binaural.hz - 1) / 39 * 100) + '%');
     const vol = body.querySelector('#binaural-vol');
     const volVal = body.querySelector('#binaural-vol-val');
     if (vol) vol.addEventListener('input', () => {
@@ -217,6 +246,32 @@
       Kaze.state.light_mute = next;
       Kaze.toast(next ? 'Luz atenuada en la página' : 'Brillo original restaurado', 'info');
       renderBoostsPanel(body);
+    });
+    const bindEyeRange = (id, valId, key, min, max) => {
+      const el = body.querySelector(id);
+      const lab = body.querySelector(valId);
+      if (!el) return;
+      el.addEventListener('input', () => {
+        if (lab) lab.textContent = el.value + '%';
+        el.style.setProperty('--pct', ((Number(el.value) - min) / (max - min) * 100) + '%');
+      });
+      el.addEventListener('change', () => {
+        Kaze.send('setting_set', { key: key, value: Number(el.value) }).catch((e) => Kaze.toast(e.message, 'error'));
+      });
+    };
+    bindEyeRange('#eye-brightness', '#eye-brightness-val', 'eye_brightness', 50, 130);
+    bindEyeRange('#eye-contrast', '#eye-contrast-val', 'eye_contrast', 80, 130);
+    body.querySelectorAll('[data-eye-tint]').forEach((b) => b.addEventListener('click', () => {
+      Kaze.send('setting_set', { key: 'eye_tint', value: b.getAttribute('data-eye-tint') }).catch((e) => Kaze.toast(e.message, 'error'));
+    }));
+    const eyeReset = body.querySelector('#eye-reset');
+    if (eyeReset) eyeReset.addEventListener('click', async () => {
+      try {
+        await Kaze.send('setting_set', { key: 'eye_brightness', value: 100 });
+        await Kaze.send('setting_set', { key: 'eye_contrast', value: 100 });
+        await Kaze.send('setting_set', { key: 'eye_tint', value: 'none' });
+        Kaze.toast('Vista restablecida', 'success');
+      } catch (e) { Kaze.toast(e.message, 'error'); }
     });
   }
 
@@ -579,7 +634,9 @@
   // ------------------------------------------------------------------ DOWNLOADS
   function renderDownloadsPanel(body) {
     const list = Kaze.state.downloads || [];
-    const stateLabel = (s) => ({ completed: 'Completada', interrupted: 'Interrumpida', downloading: 'Descargando' })[s] || s || '—';
+    const stateLabel = (s) => ({ completed: 'Completada', interrupted: 'Interrumpida', downloading: 'Descargando', paused: 'En pausa' })[s] || s || '—';
+    const canPause = (d) => d.state === 'downloading';
+    const canResume = (d) => d.state === 'paused' || (d.state === 'interrupted' && d.can_resume);
     body.innerHTML = `
       <div class="row" style="margin-bottom:10px">
         <button class="btn btn-accent btn-sm" id="dl-folder">${Kaze.icon('folder', 14)} Abrir carpeta</button>
@@ -588,14 +645,26 @@
       ${list.length ? `<div class="list">${list.map((d) => `
         <div class="list-item">
           <div class="list-icon tone-${d.state === 'completed' ? 'moss' : d.state === 'interrupted' ? 'sakura' : 'glacier'}">${Kaze.icon('downloads', 15)}</div>
-          <div class="list-main" data-download-open="${Kaze.esc(d.path)}"><div class="list-title">${Kaze.esc(d.file_name)}</div><div class="list-sub">${Kaze.esc(stateLabel(d.state))}${d.total_bytes ? ' · ' + Kaze.formatBytes(d.received_bytes) + ' / ' + Kaze.formatBytes(d.total_bytes) : ''} · ${Kaze.formatRelative(d.started_at)}</div></div>
-          ${d.state === 'completed' ? `<button class="list-action" data-download-reveal="1" title="Abrir archivo">${Kaze.icon('external', 14)}</button>` : `<span class="badge">${Kaze.esc(stateLabel(d.state))}</span>`}
+          <div class="list-main" ${d.state === 'completed' ? `data-download-open="${Kaze.esc(d.path)}"` : ''}><div class="list-title">${Kaze.esc(d.file_name)}</div><div class="list-sub">${Kaze.esc(stateLabel(d.state))}${d.total_bytes ? ' · ' + Kaze.formatBytes(d.received_bytes) + ' / ' + Kaze.formatBytes(d.total_bytes) : ''} · ${Kaze.formatRelative(d.started_at)}</div></div>
+          ${d.state === 'completed' ? `<button class="list-action" data-download-reveal="1" title="Abrir archivo">${Kaze.icon('external', 14)}</button>` : `
+            ${canPause(d) ? `<button class="list-action" data-download-action="pause" data-download-id="${d.id}" title="Pausar descarga">${Kaze.icon('pause', 14)}</button>` : ''}
+            ${canResume(d) ? `<button class="list-action" data-download-action="resume" data-download-id="${d.id}" title="Reanudar descarga">${Kaze.icon('play', 14)}</button>` : ''}
+            <button class="list-action danger" data-download-action="cancel" data-download-id="${d.id}" title="Cancelar descarga">${Kaze.icon('x', 14)}</button>`}
         </div>`).join('')}</div>` : `<div class="empty-state">${Kaze.icon('downloads', 26)}<div class="empty-state-title">Sin descargas</div><div class="empty-state-text">Los archivos que descargues desde KAZE se guardarán en tu carpeta de Descargas.</div></div>`}`;
     const folder = body.querySelector('#dl-folder');
     if (folder) folder.addEventListener('click', () => Kaze.send('open_folder', { kind: 'downloads' }));
     const clear = body.querySelector('#dl-clear');
     if (clear) clear.addEventListener('click', async () => { await Kaze.send('downloads_clear'); Kaze.toast('Lista de descargas limpia', 'info'); });
     body.querySelectorAll('[data-download-open]').forEach((el) => el.addEventListener('click', () => { const p = el.getAttribute('data-download-open'); if (p) Kaze.send('open_external', { target: p }).catch((e) => Kaze.toast(e.message, 'error')); }));
+    body.querySelectorAll('[data-download-action]').forEach((el) => el.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      const id = Number(el.getAttribute('data-download-id'));
+      const action = el.getAttribute('data-download-action');
+      try {
+        await Kaze.send('download_action', { id: id, action: action });
+        if (action === 'cancel') Kaze.toast('Descarga cancelada', 'info');
+      } catch (err) { Kaze.toast(err.message, 'error'); }
+    }));
   }
 
   // ------------------------------------------------------------------ PINBOARDS
@@ -721,7 +790,7 @@
       ['new_tab', 'plus', 'Nueva pestaña'], ['new_window', 'layers', 'Nueva ventana'],
       ['new_private', 'eye', 'Ventana privada'], ['reopen', 'reload', 'Reabrir cerrada'],
       ['pin_tab', 'pin', 'Fijar pestaña'], ['mute_tab', 'volumeOff', 'Silenciar pestaña'],
-      ['duplicate_tab', 'copy', 'Duplicar pestaña'], ['bookmark', 'star', 'Marcar página'],
+      ['duplicate_tab', 'copy', 'Duplicar pestaña'], ['sleep_tab', 'moon', 'Dormir pestaña'], ['bookmark', 'star', 'Marcar página'],
       ['history', 'history', 'Historial'], ['bookmarks', 'bookmarks', 'Marcadores'],
       ['downloads', 'downloads', 'Descargas'], ['notes', 'notes', 'Notas'],
       ['pinboards', 'pinboards', 'Tableros'], ['flow', 'flow', 'My Flow'],
@@ -770,6 +839,12 @@
       case 'pin_tab': if (tab) Kaze.send('tab_toggle_pin', { id: tab.id }); break;
       case 'mute_tab': if (tab) Kaze.send('tab_toggle_mute', { id: tab.id }); break;
       case 'duplicate_tab': if (tab) Kaze.send('tab_duplicate', { id: tab.id }); break;
+      case 'sleep_tab':
+        if (!tab || tab.internal) { Kaze.toast('Abre una página web para poder dormirla.', 'info'); break; }
+        if (tab.private) { Kaze.toast('Las pestañas privadas no se duermen: ciérralas para descartar sus datos.', 'info'); break; }
+        if (tab.sleeping) { Kaze.wakeTab(tab.id).catch((e) => Kaze.toast(e.message, 'error')); break; }
+        Kaze.sleepTab(tab.id).then(() => Kaze.toast('Pestaña dormida: RAM liberada, posición y vídeo recordados.', 'success')).catch((e) => Kaze.toast(e.message, 'error'));
+        break;
       case 'bookmark': Kaze.toggleBookmark(); break;
       case 'snapshot': try { const r = await Kaze.send('snapshot'); if (r && r.path) Kaze.toast('Captura guardada: ' + r.path, 'success'); } catch (e) { Kaze.toast(e.message, 'error'); } break;
       case 'print': Kaze.send('nav', { action: 'print' }); break;

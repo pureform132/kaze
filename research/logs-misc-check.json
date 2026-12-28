@@ -43,7 +43,7 @@
     {
       "name": "comando memory responde",
       "ok": true,
-      "detail": "{\"memory\":{\"peak_mb\":25,\"private_mb\":4,\"working_set_mb\":19},\"tabs\":1,\"views\":0}"
+      "detail": "{\"memory\":{\"peak_mb\":29,\"private_mb\":4,\"working_set_mb\":19},\"tabs\":1,\"views\":0}"
     },
     {
       "name": "comando trim_memory responde",
@@ -58,7 +58,7 @@
     {
       "name": "marcador creado",
       "ok": true,
-      "detail": "{\"created_at\":1798435460122,\"id\":8,\"title\":\"Example Domain\",\"url\":\"https://example.com/\"}"
+      "detail": "{\"created_at\":1798446350537,\"id\":8,\"title\":\"Example Domain\",\"url\":\"https://example.com/\"}"
     },
     {
       "name": "marcador eliminado",
@@ -91,5 +91,5 @@
       "detail": "true"
     }
   ],
-  "when": "2026-12-28T05:24:32.833Z"
+  "when": "2026-12-28T08:25:56.737Z"
 }

@@ -6,10 +6,10 @@ PASS · atajo Ctrl+F abre buscar
 PASS · Escape cierra buscar
 PASS · maximizar ventana · {"w0":1284,"w1":1366,"maximized":true}
 PASS · restaurar ventana · {"w1":1366,"w2":1284,"maximized":false}
-PASS · comando memory responde · {"memory":{"peak_mb":25,"private_mb":4,"working_set_mb":19},"tabs":1,"views":0}
+PASS · comando memory responde · {"memory":{"peak_mb":29,"private_mb":4,"working_set_mb":19},"tabs":1,"views":0}
 PASS · comando trim_memory responde · {"views":0,"ws":19}
 PASS · historial contiene example.com
-PASS · marcador creado · {"created_at":1798435460122,"id":8,"title":"Example Domain","url":"https://example.com/"}
+PASS · marcador creado · {"created_at":1798446350537,"id":8,"title":"Example Domain","url":"https://example.com/"}
 PASS · marcador eliminado
 PASS · entrada de historial eliminada
 PASS · silenciar pestaña · {"muted":true}
