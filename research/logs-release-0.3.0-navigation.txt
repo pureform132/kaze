@@ -1,0 +1,19 @@
+PASS · carga página local 1 · {"url":"http://127.0.0.1:8765/page1","title":"Página Uno","err":null}
+PASS · clic en enlace en la misma pestaña · {"url":"http://127.0.0.1:8765/page2","title":"Página Dos"}
+PASS · botón atrás habilitado
+PASS · atrás vuelve a página 1 · http://127.0.0.1:8765/page1
+PASS · botón adelante habilitado
+PASS · adelante vuelve a página 2 · http://127.0.0.1:8765/page2
+PASS · target=_blank abre una nueva pestaña de KAZE · {"before":1,"after":2,"activeUrl":"http://127.0.0.1:8765/page2"}
+PASS · al cerrar vuelve a la pestaña anterior · {"url":"http://127.0.0.1:8765/page1","loading":false}
+PASS · descarga registrada por Rust · {"can_resume":false,"file_name":"kaze-test-my7v1uq7.txt","id":13,"path":"C:\\Users\\DAMSRIS NIBAL\\Downloads\\kaze-test-my7v1uq7.txt","received_bytes":28,"started_at":1798497634517,"state":"completed","total_bytes":28,"url":"http://127.0.0.1:8765/file-my7v1uq7.txt"}
+PASS · archivo descargado en disco · C:\Users\DAMSRIS NIBAL\Downloads\kaze-test-my7v1uq7.txt
+PASS · descarga completada · completed · C:\Users\DAMSRIS NIBAL\Downloads\kaze-test-my7v1uq7.txt
+PASS · contenido descargado correcto · KAZE download test my7v1uq7
+PASS · overlay de dirección se abre con sugerencias · [{"k":"open","t":"Abrir http://127.0.0.1:8765/page1"},{"k":"history","t":"Página Uno"}]
+PASS · sugerencias filtran historial/marcadores · [{"k":"search","t":"Buscar «Página»","u":"Página"},{"k":"history","t":"Página Dos","u":"http://127.0.0.1:8765/page2"},{"k":"history","t":"Página Uno","u":"http://127.0.0.1:8765/page1"}]
+PASS · overlay de dirección se cierra
+PASS · Light Mute aplica filtro a la página · brightness(0.8) saturate(0.88)
+PASS · reabrir pestaña cerrada · {"beforeReopen":1,"afterReopen":2}
+EXCEPTIONS: []
+SUMMARY: 17/17 passed

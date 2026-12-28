@@ -225,8 +225,9 @@
     switch (name) {
       case 'new_tab': Kaze.send('tab_new', { url: 'kaze://start' }); break;
       case 'new_private': Kaze.send('tab_new', { url: 'kaze://start', private: true }); break;
-      case 'close_tab': Kaze.send('tab_close', { id: Kaze.state.active_tab }); break;
+      case 'close_tab': Kaze.closeTabAnimated(Kaze.state.active_tab); break;
       case 'reopen_tab': Kaze.send('tab_reopen'); break;
+      case 'command_palette': Kaze.openCommandPalette(); break;
       case 'focus_address': Kaze.openAddress(); break;
       case 'reload': case 'hard_reload': case 'back': case 'forward': case 'print': Kaze.send('nav', { action: name }); break;
       case 'bookmark': Kaze.toggleBookmark(); break;
@@ -243,7 +244,9 @@
       case 'prev_tab': if (visibleTabs.length > 1) Kaze.send('tab_activate', { id: visibleTabs[(idx - 1 + visibleTabs.length) % visibleTabs.length].id }); break;
       case 'fullscreen': Kaze.windowAction('fullscreen'); break;
       case 'escape':
-        if (Kaze.ui.modal) Kaze.closeModal();
+        if (Kaze.ui.paletteOpen) Kaze.closeCommandPalette();
+        else if (Kaze.ui.extPopupOpen) Kaze.closeExtensionPopup();
+        else if (Kaze.ui.modal) Kaze.closeModal();
         else if (Kaze.ui.addressOpen) Kaze.closeAddress();
         else if (Kaze.ui.findOpen) Kaze.toggleFind(false);
         else if (Kaze.ui.sidebar) Kaze.closeSidebar();
@@ -265,7 +268,7 @@
         else if (k === 'h') name = 'history';
         else if (k === 'j') name = 'downloads';
         else if (k === 'f') name = 'find';
-        else if (k === 'p') name = 'print';
+        else if (k === 'p') name = e.shiftKey ? 'command_palette' : 'print';
         else if (k === 'n' && e.shiftKey) name = 'new_private';
         else if (k === 'tab') name = e.shiftKey ? 'prev_tab' : 'next_tab';
         else if (k === '=' || k === '+') name = 'zoom_in';

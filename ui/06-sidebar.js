@@ -60,6 +60,7 @@
         <div class="row wrap">
           <button class="btn btn-accent btn-sm" data-open-panel="break">${Kaze.icon('break', 15)} Empezar a respirar</button>
           <button class="btn btn-ghost btn-sm" data-open-panel="soundscapes">${Kaze.icon('soundscapes', 15)} Sonidos</button>
+          <button class="btn btn-ghost btn-sm" data-open-panel="micro">${Kaze.icon('sparkles', 15)} 30 micro-funciones</button>
         </div>
       </div>
       <div class="air-quick-grid">
@@ -796,6 +797,9 @@
       ['pinboards', 'pinboards', 'Tableros'], ['flow', 'flow', 'My Flow'],
       ['air', 'air', 'Air'], ['boosts', 'boosts', 'Boosts'],
       ['break', 'break', 'Tomar un respiro'], ['soundscapes', 'soundscapes', 'Sonidos'],
+      ['micro', 'sparkles', 'Micro-funciones (30)'], ['extensions', 'puzzle', 'Extensiones'],
+      ['import', 'import', 'Importar datos'], ['focus_mode', 'target', 'Modo enfoque'],
+      ['command_palette', 'command', 'Paleta de comandos'],
       ['snapshot', 'camera', 'Captura de pantalla'], ['print', 'printer', 'Imprimir'],
       ['find', 'search', 'Buscar en la página'], ['devtools', 'code', 'DevTools'],
       ['settings', 'settings', 'Configuración'], ['about', 'wind', 'Acerca de KAZE'],
@@ -828,8 +832,10 @@
 
   Kaze.runMenuAction = async function (action) {
     const tab = Kaze.activeTab();
-    const panelActions = ['history', 'bookmarks', 'downloads', 'notes', 'pinboards', 'flow', 'air', 'boosts', 'break', 'soundscapes'];
+    const panelActions = ['history', 'bookmarks', 'downloads', 'notes', 'pinboards', 'flow', 'air', 'boosts', 'break', 'soundscapes', 'micro', 'extensions', 'import'];
     if (panelActions.includes(action)) { Kaze.openSidebar(action); return; }
+    if (action === 'command_palette') { Kaze.openCommandPalette(); return; }
+    if (action === 'focus_mode') { if (Kaze.toggleFocusMode) Kaze.toggleFocusMode(); return; }
     if (action.indexOf('site:') === 0) { Kaze.send('tab_new', { url: action.slice(5), activate: true }); return; }
     switch (action) {
       case 'new_tab': Kaze.send('tab_new', { url: 'kaze://start' }); break;
@@ -883,6 +889,9 @@
       case 'pinboards': renderPinboardsPanel(body); break;
       case 'flow': renderFlowPanel(body); break;
       case 'ai': renderAiPanel(body); break;
+      case 'micro': if (Kaze.renderMicroPanel) Kaze.renderMicroPanel(body); break;
+      case 'extensions': if (Kaze.renderExtensionsPanel) Kaze.renderExtensionsPanel(body); break;
+      case 'import': if (Kaze.renderImportPanel) Kaze.renderImportPanel(body); break;
       case 'settings': renderQuickSettings(body); break;
       case 'menu': renderMenuPanel(body); break;
       default: renderAirPanel(body);
@@ -899,6 +908,17 @@
         <div class="toggle-row"><div><div class="toggle-label">Bonsái de fondo</div><div class="toggle-desc">Escena pixel art animada.</div></div><button class="switch ${s.bonsai !== false ? 'on' : ''}" data-quick-setting="bonsai" data-on-value="true" data-off-value="false"></button></div>
         <div class="toggle-row"><div><div class="toggle-label">Bloquear anuncios</div><div class="toggle-desc">Filtro nativo en Rust.</div></div><button class="switch ${s.ad_block ? 'on' : ''}" data-quick-setting="ad_block" data-on-value="true" data-off-value="false"></button></div>
         <div class="toggle-row"><div><div class="toggle-label">Bloquear rastreadores</div><div class="toggle-desc">Dominios de analítica y seguimiento.</div></div><button class="switch ${s.tracker_block ? 'on' : ''}" data-quick-setting="tracker_block" data-on-value="true" data-off-value="false"></button></div>
+        <div class="toggle-row"><div><div class="toggle-label">Modo enfoque</div><div class="toggle-desc">Oculta el riel, silencia el audio y deja solo lo esencial.</div></div><button class="switch ${s.focus_mode ? 'on' : ''}" data-quick-setting="focus_mode" data-on-value="true" data-off-value="false"></button></div>
+        <div class="toggle-row"><div><div class="toggle-label">Solo HTTPS</div><div class="toggle-desc">Actualiza http:// a https:// y bloquea recursos inseguros.</div></div><button class="switch ${s.https_only ? 'on' : ''}" data-quick-setting="https_only" data-on-value="true" data-off-value="false"></button></div>
+      </div>
+      <div class="panel-card">
+        <div class="panel-card-head"><div class="panel-card-icon">${Kaze.icon('sparkles', 16)}</div><h3 class="panel-card-title">Novedades 0.3.0</h3></div>
+        <p class="panel-card-desc">30 micro-funciones, extensiones ligeras, mudanza desde otros navegadores, privacidad reforzada y paleta de comandos.</p>
+        <div class="row wrap">
+          <button class="btn btn-ghost btn-sm" data-quick-open="micro">${Kaze.icon('sparkles', 14)} Micro-funciones</button>
+          <button class="btn btn-ghost btn-sm" data-quick-open="extensions">${Kaze.icon('puzzle', 14)} Extensiones</button>
+          <button class="btn btn-ghost btn-sm" data-quick-open="import">${Kaze.icon('import', 14)} Importar datos</button>
+        </div>
       </div>
       <div class="panel-card">
         <div class="panel-card-head"><div class="panel-card-icon">${Kaze.icon('settings', 16)}</div><h3 class="panel-card-title">Configuración completa</h3></div>
@@ -913,6 +933,7 @@
       sw.classList.toggle('on', !on);
       await Kaze.send('setting_set', { key: key, value: value });
     }));
+    body.querySelectorAll('[data-quick-open]').forEach((b) => b.addEventListener('click', () => Kaze.openSidebar(b.getAttribute('data-quick-open'))));
     const open = body.querySelector('#quick-open-settings');
     if (open) open.addEventListener('click', () => { Kaze.closeSidebar(); Kaze.goInternal('settings'); });
   }

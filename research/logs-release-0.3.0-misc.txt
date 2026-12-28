@@ -1,0 +1,20 @@
+PASS · atajo Ctrl+T abre pestaña · 2
+PASS · atajo Ctrl+W cierra pestaña
+PASS · atajo Ctrl+L enfoca dirección
+PASS · Escape cierra overlay de dirección
+PASS · atajo Ctrl+F abre buscar
+PASS · Escape cierra buscar
+PASS · maximizar ventana · {"w0":1284,"w1":1366,"maximized":true}
+PASS · restaurar ventana · {"w1":1366,"w2":1284,"maximized":false}
+PASS · comando memory responde · {"memory":{"peak_mb":31,"private_mb":4,"working_set_mb":21},"tabs":1,"views":0}
+PASS · comando trim_memory responde · {"views":0,"ws":21}
+PASS · historial contiene example.com
+PASS · marcador creado · {"created_at":1798497703902,"id":8,"title":"Example Domain","url":"https://example.com/"}
+PASS · marcador eliminado
+PASS · entrada de historial eliminada
+PASS · silenciar pestaña · {"muted":true}
+PASS · duplicar pestaña · 2
+PASS · ajustes se guardan en kaze-data.json · {"name":"PruebaPersistencia","accent":"moss"}
+PASS · comando new_window responde · true
+EXCEPTIONS: []
+SUMMARY: 18/18 passed

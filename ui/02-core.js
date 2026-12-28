@@ -18,13 +18,17 @@
     memory: { working_set_mb: 0, private_mb: 0, peak_mb: 0 },
     tabMemory: {},
     views: 0,
-    version: '0.2.0',
+    version: '0.3.0',
     engine_version: '',
     paths: {},
     noise_mute: false,
     light_mute: false,
     maximized: false,
     ready: false,
+    extensions: [],
+    imports: [],
+    micro_functions: { total: 0, implemented: 0, categories: {}, items: [] },
+    last_cleared_at: 0,
   };
   Kaze.ui = {
     sidebar: null,
@@ -49,7 +53,7 @@
     }
   };
 
-  Kaze.send = function (cmd, args) {
+  Kaze.send = function (cmd, args, timeoutMs) {
     return new Promise((resolve, reject) => {
       const id = Kaze.seq++;
       const timer = setTimeout(() => {
@@ -57,7 +61,7 @@
           Kaze.pending.delete(id);
           resolve({ timeout: true });
         }
-      }, 12000);
+      }, Number(timeoutMs) > 0 ? Number(timeoutMs) : 12000);
       Kaze.pending.set(id, {
         resolve: (v) => { clearTimeout(timer); resolve(v); },
         reject: (e) => { clearTimeout(timer); reject(new Error(e)); },
@@ -187,6 +191,7 @@
     root.setAttribute('data-accent', s.accent || 'kaze');
     const motionOff = s.animations === false || s.reduce_motion === true;
     root.setAttribute('data-motion', motionOff ? 'off' : 'on');
+    root.setAttribute('data-tab-motion', (!motionOff && s.tab_animations !== false) ? 'on' : 'off');
     const glass = Math.max(20, Math.min(92, Number(s.glass) || 62));
     root.style.setProperty('--glass-alpha', (glass / 100).toFixed(2));
     root.style.setProperty('--glass-alpha-soft', (Math.max(18, glass - 22) / 100).toFixed(2));
@@ -199,6 +204,9 @@
     }
     document.body.classList.toggle('no-bonsai', s.bonsai === false);
     document.body.classList.toggle('is-private', Kaze.isPrivate());
+    document.body.classList.toggle('focus-mode', !!s.focus_mode);
+    if (Kaze.syncFocusModeUi) Kaze.syncFocusModeUi();
+    if (Kaze.syncBreakReminder) Kaze.syncBreakReminder();
   };
 
   Kaze.reportLayout = function () {
@@ -219,7 +227,7 @@
 
   Kaze.syncContentVisibility = function () {
     const tab = Kaze.activeTab();
-    const overlayOpen = Kaze.ui.addressOpen || !!Kaze.ui.modal;
+    const overlayOpen = Kaze.ui.addressOpen || !!Kaze.ui.modal || !!Kaze.ui.extPopupOpen || !!Kaze.ui.paletteOpen;
     const visible = !!tab && !tab.internal && !overlayOpen;
     Kaze.reportLayout();
     Kaze.notify('content_visible', { visible: visible });

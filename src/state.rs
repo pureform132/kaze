@@ -1,4 +1,5 @@
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -49,6 +50,18 @@ pub struct Settings {
     pub eye_brightness: u8,
     pub eye_contrast: u8,
     pub eye_tint: String,
+    /// 0.3.0 · privacidad y rendimiento
+    pub gpc: bool,
+    pub https_only: bool,
+    pub clear_on_exit: bool,
+    pub fast_loads: bool,
+    /// 0.3.0 · micro-funciones
+    pub tab_animations: bool,
+    pub focus_mode: bool,
+    pub break_reminder: bool,
+    pub break_interval: u32,
+    /// Preferencias de micro-funciones sin ajuste propio (id -> activada).
+    pub micro: HashMap<String, bool>,
 }
 
 impl Default for Settings {
@@ -88,6 +101,9 @@ impl Default for Settings {
                 "downloads".into(),
                 "pinboards".into(),
                 "flow".into(),
+                "micro".into(),
+                "import".into(),
+                "extensions".into(),
                 "settings".into(),
             ],
             autohide_sidebar: false,
@@ -102,8 +118,70 @@ impl Default for Settings {
             eye_brightness: 100,
             eye_contrast: 100,
             eye_tint: "none".into(),
+            gpc: true,
+            https_only: false,
+            clear_on_exit: false,
+            fast_loads: true,
+            tab_animations: true,
+            focus_mode: false,
+            break_reminder: false,
+            break_interval: 30,
+            micro: HashMap::new(),
         }
     }
+}
+
+/// Un bloque `content_scripts` del manifest de una extensión.
+#[derive(Clone, Debug, Serialize, Deserialize, Default)]
+#[serde(default)]
+pub struct ContentScript {
+    pub matches: Vec<String>,
+    pub exclude_matches: Vec<String>,
+    pub js: Vec<String>,
+    pub css: Vec<String>,
+    pub run_at: String,
+}
+
+/// Extensión instalada por el motor ligero de KAZE (subconjunto de WebExtensions).
+#[derive(Clone, Debug, Serialize, Deserialize, Default)]
+#[serde(default)]
+pub struct InstalledExtension {
+    pub id: String,
+    pub name: String,
+    pub version: String,
+    pub description: String,
+    pub manifest_version: u32,
+    pub enabled: bool,
+    pub source: String,
+    pub source_detail: String,
+    pub action_title: String,
+    pub popup: Option<String>,
+    pub content_scripts: Vec<ContentScript>,
+    pub permissions: Vec<String>,
+    /// Mensajes del `default_locale` (`_locales/<locale>/messages.json`) para
+    /// resolver `__MSG_clave__` y el puente `chrome.i18n.getMessage`.
+    pub messages: std::collections::BTreeMap<String, String>,
+    pub compatible: bool,
+    pub compatibility_note: String,
+    pub installed_at: u64,
+    pub icon_letter: String,
+    pub icon_color: String,
+}
+
+/// Resultado de una importación desde otro navegador.
+#[derive(Clone, Debug, Serialize, Deserialize, Default)]
+#[serde(default)]
+pub struct ImportRecord {
+    pub id: u64,
+    pub browser: String,
+    pub profile: String,
+    pub bookmarks: u32,
+    pub history: u32,
+    pub extensions_ok: u32,
+    pub extensions_queued: u32,
+    pub extensions_failed: u32,
+    pub imported_at: u64,
+    pub notes: Vec<String>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, Default)]
@@ -231,6 +309,12 @@ pub struct PersistedData {
     pub active_workspace: String,
     pub stats: Stats,
     pub next_id: u64,
+    #[serde(default)]
+    pub installed_extensions: Vec<InstalledExtension>,
+    #[serde(default)]
+    pub imports: Vec<ImportRecord>,
+    #[serde(default)]
+    pub last_cleared_at: u64,
 }
 
 impl Default for PersistedData {
@@ -250,6 +334,9 @@ impl Default for PersistedData {
             active_workspace: "Personal".into(),
             stats: Stats::default(),
             next_id: 1,
+            installed_extensions: Vec::new(),
+            imports: Vec::new(),
+            last_cleared_at: 0,
         };
         // Reserve ids for default speed dials.
         d.next_id = (d.speed_dials.iter().map(|s| s.id).max().unwrap_or(0)) + 1;

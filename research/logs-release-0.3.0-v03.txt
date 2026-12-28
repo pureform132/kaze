@@ -1,0 +1,124 @@
+INFO · Ejecutable: C:\Users\DAMSRIS NIBAL\Downloads\KAZE\dist\KAZE.exe
+INFO · Perfil aislado: C:\Users\DAMSRIS NIBAL\AppData\Local\Temp\kaze-v03-my7uu8z9
+INFO · CDP: 127.0.0.1:50119 · servidor local: http://127.0.0.1:50118
+PASS · 0.3.0: arranque con la interfaz lista · 13783 ms
+PASS · 0.3.0: versión mostrada por el backend · 0.3.0
+PASS · catálogo de micro-funciones: 30 elementos · total=30 items=30
+PASS · catálogo: 30 implementadas · implemented=30
+PASS · catálogo: 10 Bienestar / 10 Pestañas / 10 Privacidad · {"Bienestar":10,"Pestañas":10,"Privacidad":10}
+PASS · catálogo: nombres únicos y en español · Pausa consciente programada | Respiración guiada | Paisajes sonoros | Head Cleanse | Binaural Beats | Light Mute | Noise Mute | Eye Support | Bonsái y viento | Modo enfoque | Dormir pestañas (Sleep) | Deshacer cierre de pestaña | Duplicar pestaña | Fijar y silenciar pestañas | Limpieza de pestañas | Animaciones de pestañas | Soltar enlaces en la barra de pestañas | Restaurar sesión anterior | Espacios de trabajo | Paleta de comandos y pestañas | Importar datos de otro navegador | Bloqueo de anuncios | Bloqueo de rastreadores | Do Not Track + Global Privacy Control | Solo HTTPS | Limpiar datos al cerrar | Limpiar caché y cookies ahora | Pestañas privadas (InPrivate) | Proxy propio | Extensiones ligeras
+INFO · 30 micro-funciones: 1. Pausa consciente programada [Bienestar] · 2. Respiración guiada [Bienestar] · 3. Paisajes sonoros [Bienestar] · 4. Head Cleanse [Bienestar] · 5. Binaural Beats [Bienestar] · 6. Light Mute [Bienestar] · 7. Noise Mute [Bienestar] · 8. Eye Support [Bienestar] · 9. Bonsái y viento [Bienestar] · 10. Modo enfoque [Bienestar] · 11. Dormir pestañas (Sleep) [Pestañas] · 12. Deshacer cierre de pestaña [Pestañas] · 13. Duplicar pestaña [Pestañas] · 14. Fijar y silenciar pestañas [Pestañas] · 15. Limpieza de pestañas [Pestañas] · 16. Animaciones de pestañas [Pestañas] · 17. Soltar enlaces en la barra de pestañas [Pestañas] · 18. Restaurar sesión anterior [Pestañas] · 19. Espacios de trabajo [Pestañas] · 20. Paleta de comandos y pestañas [Pestañas] · 21. Importar datos de otro navegador [Privacidad] · 22. Bloqueo de anuncios [Privacidad] · 23. Bloqueo de rastreadores [Privacidad] · 24. Do Not Track + Global Privacy Control [Privacidad] · 25. Solo HTTPS [Privacidad] · 26. Limpiar datos al cerrar [Privacidad] · 27. Limpiar caché y cookies ahora [Privacidad] · 28. Pestañas privadas (InPrivate) [Privacidad] · 29. Proxy propio [Privacidad] · 30. Extensiones ligeras [Privacidad]
+PASS · panel Micro-funciones dibuja las 30 tarjetas · 30
+PASS · panel Micro-funciones muestra 30/30 implementadas · 30
+/ 30 implementadas
+PASS · filtro Bienestar deja 10 micro-funciones · 10
+PASS · filtro Pestañas deja 10 micro-funciones · 10
+PASS · interruptor de micro-función: Bloq. anuncios se desactiva y persiste en el backend · ad_block=false
+PASS · interruptor de micro-función: Bloq. anuncios se vuelve a activar · ad_block=true
+PASS · modo enfoque: oculta el riel y marca el cuerpo · class=kaze-ready focus-mode
+PASS · modo enfoque: muestra el botón «Salir de enfoque» · Salir de enfoque
+PASS · modo enfoque: el botón lo desactiva y restaura el riel · display=flex
+PASS · aviso de pausa: intervalo configurable a 5 minutos · break_interval=5
+PASS · aviso de pausa: interruptor activado en el backend · break_reminder=true
+PASS · aviso de pausa: aparece el aviso con acciones · Es un buen momento para un respiro Llevas un rato frente a la pantalla. Respira con KAZE durante un minuto. Respirar Lue
+PASS · aviso de pausa: «Luego» lo descarta
+PASS · aviso de pausa: se puede desactivar · break_reminder=false
+PASS · micro-función Light Mute: atenúa la página · light_mute=true
+PASS · micro-función Light Mute: se quita · light_mute=false
+PASS · micro-función «Respiración guiada» abre el panel Respiro · sidebar=break
+PASS · micro-función «DNT + GPC» lleva a Configuración → Privacidad · section=privacy
+PASS · Ctrl+Shift+P abre la paleta de comandos
+PASS · la paleta lista pestañas y comandos · items=30
+PASS · la paleta filtra al escribir · ["Micro-funciones (30)"]
+PASS · Enter ejecuta el comando seleccionado (Extensiones) y cierra la paleta · sidebar=extensions
+PASS · Escape cierra la paleta
+PASS · Ctrl+Shift+P de nuevo (abierta) la cierra
+PASS · animaciones de pestañas activas por defecto · on
+PASS · animación al abrir pestaña en segundo plano (tab-enter) · ["add:2:tab active","add:3:tab tab-enter","cls:3:tab"]
+PASS · animación al cambiar de pestaña (just-activated) · ["add:2:tab","cls:3:tab active just-activated","cls:3:tab active just-activated","add:3:tab active just-activated"]
+PASS · animación al cerrar pestaña (closing) · ["cls:3:tab active just-activated closing"]
+PASS · la pestaña cerrada se elimina del estado tras la animación
+PASS · ajuste «Animaciones de pestañas» desactivado · data-tab-motion=off
+PASS · sin animación: ni tab-enter ni closing · ["add:4:tab","add:1:tab","add:2:tab active"]
+PASS · arrastrar un enlace sobre la barra muestra la zona de soltar · prevent=true hint=Suelta aquí para abrir como pestaña nueva
+PASS · dragover se cancela para aceptar el enlace · true
+PASS · soltar una URL (text/uri-list) la abre como pestaña nueva · tabs=3
+PASS · tras soltar se oculta la pista y se limpia la zona
+PASS · la pestaña soltada queda activa · http://127.0.0.1:50118/drop?n=1
+PASS · soltar una lista de URLs abre una pestaña por enlace · tabs=5 activa=http://127.0.0.1:50118/drop?n=3
+PASS · soltar un enlace HTML (<a href>) lo abre como pestaña
+PASS · soltar formato Firefox (text/x-moz-url) lo abre como pestaña
+PASS · soltar texto sin URL no abre pestañas · antes=7 despues=7
+PASS · soltar más enlaces de los previstos abre varias pestañas · antes=2 ahora=7
+PASS · normalización de URLs soltadas: https, descarta javascript: y deduplica · ["https://www.example.com","http://example.com/a"]
+PASS · arrastrar una pestaña muestra la línea de inserción
+PASS · arrastrar una pestaña la reordena en KAZE · orden=2,5,6,7,8,9,1
+PASS · panel Extensiones: estado vacío honesto
+PASS · panel Extensiones: explica límites reales
+PASS · extensiones: ruta inválida muestra el error en el panel · Error: No se pudo instalar la extensión: No se encontró esa ruta y no parece un ID de Chrome Web Store ni una URL válida
+PASS · extensiones: instalar carpeta desempaquetada desde el panel · {"id":"iimkcdpaljmkcepaolmkcfpabnmkcgpa","source":"folder","blocks":1,"popup":true}
+PASS · extensiones: detecta content script, popup y compatibilidad · 1 · popup=true · Compatible: scripts de contenido y/o popup
+PASS · extensiones: tarjeta dibujada en el panel · K KAZE Test Ext v1.2.3 Manifest v3 · C:\Users\DAMSRIS NIBAL\AppData\Local\Temp\kaze-v03-my7uu8z9\fixtures\folder-ext KAZ
+PASS · página de prueba de extensión cargada · Ext Test
+PASS · content script JS se inyecta en la página · kaze-test-ext
+PASS · content script JS crea el marcador y CSS se aplica · {"text":"ext:kaze-test-ext","color":"rgb(1, 2, 3)","styles":1}
+PASS · las pestañas privadas no ejecutan extensiones · {"attr":null,"marker":false,"styles":0}
+PASS · extensiones: el popup se abre en un diálogo con iframe aislado · allow-scripts allow-forms allow-modals
+PASS · extensiones: el popup ejecuta su JS con chrome.storage y recibe el primer valor · {"source":"kaze-ext-popup","type":"probe","event":"loaded","count":1,"extId":"iimkcdpaljmkcepaolmkcfpabnmkcgpa","manifestName":"KAZE Test Ext"}
+PASS · extensiones: chrome.tabs.create del popup abre una pestaña nueva · activa=http://127.0.0.1:50118/ext-target
+PASS · extensiones: tras abrir la URL el popup se cierra
+PASS · extensiones: el almacenamiento del popup persiste al reabrirlo en la sesión · [1,null,2]
+PASS · extensiones: el botón de cerrar oculta el popup
+PASS · extensiones: instalar un .zip local · {"id":"dgkbahgjaekbaggjjjkbajgjgikbaigj","blocks":1,"popup":false}
+PASS · extensiones: sin popup no muestra botón de popup
+PASS · extensiones: instalar un .crx local · {"name":"KAZE CRX Ext","version":"3.1.0","popup":true,"blocks":0}
+PASS · extensiones: hay 3 extensiones instaladas · total=3
+PASS · panel Extensiones abierto con las 3 tarjetas · sidebar=extensions
+PASS · extensiones: desactivar desde la tarjeta · {"found":true,"cls":"switch on","sidebar":"extensions"}
+PASS · extensión desactivada: no se inyecta en páginas nuevas y la otra sigue activa · {"testMarkers":0,"testStyles":0,"zipMarkers":1}
+PASS · extensiones: reactivar desde la tarjeta · {"found":true,"cls":"switch ","sidebar":"extensions"} enabled=true
+PASS · extensión reactivada: vuelve a inyectarse en páginas nuevas · marcadores=1
+PASS · extensiones: quitar pide confirmación
+PASS · extensiones: quitar elimina la extensión · total=2
+PASS · importar: detecta los perfiles sintéticos de Chrome y Firefox · Google Chrome/Default/h=true/b=true/e=2 · Mozilla Firefox/kaze-test.default/h=true/b=true/e=1
+PASS · importar: SQLite del sistema disponible
+PASS · panel Importar dibuja los perfiles detectados · perfiles=2
+PASS · importar: seleccionar el perfil de Chrome · chrome|Default|C:\Users\DAMSRIS NIBAL\AppData\Local\Temp\kaze-v03-my7uu8z9\ImportLocal\Google\Chrome\User Data\Default
+PASS · importar Chrome: historial y marcadores de Chrome llegan a KAZE · {"browser":"Google Chrome","bookmarks":2,"history":2,"ok":2,"queued":0,"failed":0}
+PASS · importar Chrome: se instalan sus 2 extensiones locales · instaladas=4
+PASS · importar Chrome: marcadores presentes en KAZE · total=2
+PASS · importar Chrome: historial presente en KAZE · total=8
+PASS · importar Chrome: extensiones instaladas y visibles · ["KAZE Test Ext","KAZE CRX Ext","Chrome Store Folder Ext","Chrome Import Ext"]
+PASS · panel Importar muestra el registro con recuento real · Google Chrome Default ahora 2 marcadores 2 historial 2 ext. instaladas
+PASS · reimportar el mismo perfil no duplica marcadores, historial ni extensiones · {"bookmarks":0,"history":0,"exts":4}
+PASS · importar Firefox: historial, marcadores y extensión · {"browser":"Mozilla Firefox","bookmarks":2,"history":2,"ok":1}
+PASS · importar Firefox: marcadores en KAZE · total=4
+PASS · importar Firefox: extensión instalada · ["KAZE Test Ext","KAZE CRX Ext","Chrome Store Folder Ext","Chrome Import Ext","Firefox Import Ext"]
+PASS · panel Importar lista las 3 importaciones · 3
+PASS · privacidad: cabeceras DNT: 1 y Sec-GPC: 1 por defecto · {"dnt":"1","gpc":"1"}
+PASS · privacidad: al desactivar DNT/GPC dejan de enviarse · {}
+PASS · privacidad: al reactivar DNT/GPC vuelven las cabeceras · {"dnt":"1","gpc":"1"}
+PASS · privacidad: «Solo HTTPS» actualiza http://example.com a https://example.com · url=https://example.com/
+PASS · privacidad: «Solo HTTPS» no bloquea localhost · Ping
+PASS · ajustes de privacidad: muestra los controles DNT, GPC, Solo HTTPS, limpiar al salir y borrar ahora
+PASS · borrar datos: pide confirmación
+PASS · borrar datos: historial y descargas vaciados y last_cleared_at guardado · {"histBefore":14,"last_cleared_at":1798497386769}
+PASS · borrar datos: conserva marcadores y extensiones · marcadores=4 extensiones=5
+PASS · ajustes de privacidad: muestra la última limpieza
+PASS · ajustes de rendimiento: interruptor de Carga rápida presente y activo · fast_loads=true
+PASS · ajustes de aspecto: interruptor de Animaciones de pestañas presente y activo
+PASS · ajustes de búsqueda: «Restaurar sesión» sigue disponible
+PASS · estado listo para reiniciar: sin limpiar al salir · {"exts":5,"bm":4,"clearedAt":1798497386769}
+PASS · kaze-data.json guarda extensiones, micro-ajustes e importaciones · {"exts":5,"imports":3,"cleared":1798497386769,"br":true}
+PASS · sin excepciones JavaScript en la primera sesión · []
+INFO · Segundo arranque: 13026 ms
+PASS · 0.3.0: segundo arranque con la misma interfaz · 13026 ms
+PASS · persistencia: las 5 extensiones siguen instaladas tras reiniciar · ["KAZE Test Ext","KAZE CRX Ext","Chrome Store Folder Ext","Chrome Import Ext","Firefox Import Ext"]
+PASS · persistencia: micro-ajustes (aviso de pausa cada 15 min) tras reiniciar · {"br":true,"iv":15}
+PASS · persistencia: last_cleared_at se conserva · antes=1798497386769 después=1798497386769
+PASS · persistencia: marcadores importados siguen ahí · total=4
+PASS · persistencia: importaciones registradas tras reiniciar · total=3
+PASS · persistencia: los content scripts de la extensión se inyectan tras reiniciar · marcadores=1
+PASS · sin excepciones JavaScript en la segunda sesión · []
+
+RESUMEN: 116/116 comprobaciones superadas

@@ -2,57 +2,60 @@
 
 Objetivo de diseño: **correr en torno a 250 MB de RAM**, con un proceso Rust mínimo, el mínimo de vistas WebView2 necesarias y un **modo Sleep por pestaña** que libera la vista de una pestaña sin cerrarla ni perder su estado de lectura/vídeo.
 
-## Resumen de resultados (release 0.2.0)
+## Resumen de resultados (release 0.3.0)
 
-Binario: `dist/KAZE.exe` (release 0.2.0, 3 886 592 bytes, SHA-256 `9CC1DAD6A79C30A1700E6294CE8E4AE58519FF7C6BAEB8293E5CCE47CBDDB483`).
+Binario: `dist/KAZE.exe` (release 0.3.0, 4 450 816 bytes, SHA-256 `755E4EB0CADC4EB366B8C3FFE5A284F7C49034D556FD663985A62C277BD90D44`).
 Runtime: Microsoft Edge WebView2 **159.0.4402.78**.
 Equipo: Windows x64, 4 GB de RAM, pantalla 1366×768, DPI 100 %.
 
+Mediciones hechas con un perfil aislado (`APPDATA`/`LOCALAPPDATA` temporales) contando solo los procesos de ese perfil, para no interferir con otra instancia de KAZE abierta en el equipo.
 
 | Escenario | Procesos KAZE + WebView2 | Working set sumado | Memoria privada sumada | Proceso Rust `kaze.exe` | Evidencia |
 |---|---:|---:|---:|---|---|
-| Portada `kaze://start` (perfil limpio), 10 s tras iniciar | 7 | **436.6 MB** | **227.1 MB** | 19.4 MB WS / 3.7 MB privada | `research/memory-release-0.2.0-start.json` |
-| Página real `https://example.com`, 12 s tras iniciar | 8 | **444.9 MB** | **209.0 MB** | 19.8 MB WS / 3.7 MB privada | `research/memory-release-0.2.0-example.json` |
+| Portada `kaze://start` (perfil limpio), 10 s tras iniciar | 7 | **436.5 MB** | **228.4 MB** | 21.6 MB WS / 3.8 MB privada | `research/memory-release-0.3.0-start.json` |
+| Página real `https://example.com`, 12 s tras iniciar | 8 | **487.6 MB** | **230.1 MB** | 22.2 MB WS / 3.9 MB privada | `research/memory-release-0.3.0-example.json` |
 
-Desglose de la portada (`memory-release-0.2.0-start.json`):
+Desglose de la portada (`memory-release-0.3.0-start.json`):
 
 | Proceso | Rol | Working set | Privada |
 |---|---|---:|---:|
-| `KAZE` | app Rust | 19.4 MB | 3.7 MB |
-| `msedgewebview2` | browser | 127.0 MB | 54.8 MB |
-| `msedgewebview2` | gpu-process | 140.1 MB | 103.5 MB |
-| `msedgewebview2` | renderer (interfaz) | 85.7 MB | 45.1 MB |
-| `msedgewebview2` | utility | 37.4 MB | 10.6 MB |
-| `msedgewebview2` | utility | 18.8 MB | 7.0 MB |
-| `msedgewebview2` | crashpad-handler | 8.2 MB | 2.4 MB |
-| **Total** | | **436.6 MB** | **227.1 MB** |
+| `KAZE` | app Rust | 21.6 MB | 3.8 MB |
+| `msedgewebview2` | browser | 127.5 MB | 57.6 MB |
+| `msedgewebview2` | gpu-process | 140.4 MB | 103.6 MB |
+| `msedgewebview2` | renderer (interfaz) | 86.7 MB | 45.1 MB |
+| `msedgewebview2` | utility | 31.6 MB | 8.9 MB |
+| `msedgewebview2` | utility | 19.0 MB | 7.0 MB |
+| `msedgewebview2` | crashpad-handler | 9.7 MB | 2.4 MB |
+| **Total** | | **436.5 MB** | **228.4 MB** |
 
-El desglose de `https://example.com` está en `research/memory-release-0.2.0-example.json` (8 procesos; el renderer adicional es la página).
+El desglose de `https://example.com` está en `research/memory-release-0.3.0-example.json` (8 procesos; el renderer adicional es la página: 55.7 MB WS / 22.1 MB privada).
 
 ### Tiempos medidos
 
 | Medición | Resultado | Cómo se midió |
 |---|---|---|
-| Arranque en frío → UI lista (`window.Kaze.state.ready`) | **3 444 ms** | Traza `KAZE_DEBUG=1`: `perf: main enter` → `perf: ui ready` (`research/logs-perf-0.2.0.txt`) |
-| Arranque en caliente → UI lista | **1 211 ms** | Segundo inicio con el runtime WebView2 ya cargado en el sistema |
-| Creación del WebView2 de la interfaz | 2 772 ms en frío / 640 ms en caliente | `perf: environment ready` → `perf: chrome webview ready` |
-| Carga de una página local en pestaña nueva (release) | **1.08–2.90 s** según carga del equipo | `scripts/dev/manual-e2e.mjs` (`local_page_ms`); p. ej. 1 076 ms, 1 212 ms, 1 802 ms, 2 899 ms |
-| Despertar una pestaña dormida (recrear WebView2 + restaurar) | **≈ 3.1 s** | `scripts/dev/manual-e2e.mjs` (`wake_ms`: 3 100–3 464 ms) |
+| Arranque en frío → UI lista (`window.Kaze.state.ready`) | **4 638 ms** | Traza `KAZE_DEBUG=1`: `perf: main enter` → `perf: ui ready` (`research/logs-perf-0.3.0.txt`) |
+| Segundo arranque (mismo perfil) → UI lista | **2 602 ms** | Misma traza, segundo inicio |
+| Creación del WebView2 de la interfaz | 3 094 ms en frío / 1 305 ms en caliente | `perf: environment ready` → `perf: chrome webview ready` |
+| Carga de una página local en pestaña nueva (release) | **3.7–4.0 s** en las ejecuciones de hoy | `scripts/dev/manual-e2e.mjs` (`local_page_ms`); p. ej. 4 044 ms, 3 735 ms, 3 804 ms |
+| Despertar una pestaña dormida (recrear WebView2 + restaurar) | **3.4–4.6 s** | `scripts/dev/manual-e2e.mjs` (`wake_ms`: 4 648 ms, 3 415 ms, 3 442 ms) |
 
-El coste dominante del arranque no es el código de KAZE (store + ventana: ~80–120 ms), sino la creación del controlador WebView2 de la interfaz por el runtime de Windows. El proceso Rust de KAZE pesa ~19 MB de working set y ~3.7 MB privados.
+El coste dominante del arranque no es el código de KAZE (store + ventana: ~100–135 ms), sino la creación del controlador WebView2 de la interfaz por el runtime de Windows. El proceso Rust de KAZE pesa ~22 MB de working set y ~3.8 MB privados.
+
+Comparado con 0.2.0 (portada: 7 procesos, 436.6 MB WS, 227.1 MB privada; `example.com`: 8 procesos, 444.9 MB WS, 209.0 MB privada), la memoria privada se mantiene en el mismo orden (las diferencias dependen de los procesos y la carga del momento): 0.3.0 añade micro-funciones, extensiones, importación, privacidad y animaciones sin crear procesos extra ni vistas WebView2 adicionales.
 
 ## ¿Cumple los 250 MB?
 
-- **Memoria privada total del conjunto: sí.** 227.1 MB en la portada y 209.0 MB con `example.com`, por debajo de 250 MB en las dos mediciones release.
-- **Working set sumado: no en sentido estricto.** 436.6 MB / 444.9 MB. Windows cuenta las páginas compartidas de WebView2 (DLLs de Chromium, GPU, etc.) en el working set de cada proceso, de modo que la suma sobrecuenta memoria física compartida. Aun así, la base de WebView2 supera 250 MB.
+- **Memoria privada total del conjunto: sí.** 228.4 MB en la portada y 230.1 MB con `example.com`, por debajo de 250 MB en las dos mediciones release.
+- **Working set sumado: no en sentido estricto.** 436.5 MB / 487.6 MB. Windows cuenta las páginas compartidas de WebView2 (DLLs de Chromium, GPU, etc.) en el working set de cada proceso, de modo que la suma sobrecuenta memoria física compartida. Aun así, la base de WebView2 supera 250 MB.
 - **Por qué:** KAZE no reimplementa un motor de renderizado; usa WebView2, el Chromium que ya está en Windows. La base mínima de WebView2 (browser, GPU, utility, crashpad y el renderer de la interfaz) fija ese mínimo práctico.
-- **Modo Sleep:** reduce la RAM de una pestaña a **0 MB de renderer** cuando se duerme, sin cerrarla. En la prueba manual, la pestaña activa consumía 65.5 MB y pasó a 0 MB; al reanudarse volvió a 67.4 MB. En modo **Equilibrado** (por defecto, hasta 2 vistas vivas) dos pestañas locales mostraban 46.7 MB y 65.5 MB de forma independiente.
+- **Modo Sleep:** reduce la RAM de una pestaña a **0 MB de renderer** cuando se duerme, sin cerrarla. En la prueba manual, la pestaña activa consumía 67.5 MB y pasó a 0 MB; al reanudarse volvió a 66.9 MB y restauró scroll (700), campos y vídeo (5.20 s).
 - **Modos de memoria** (Configuración → Rendimiento):
   - **Ultra ligero:** 1 vista de contenido viva; las demás pestañas externas se recargan al activarse.
   - **Equilibrado (por defecto):** hasta 2 vistas vivas.
   - **Completo:** todas las pestañas externas permanecen vivas hasta que se duermen o se cierran.
 
-## Cómo se mide la RAM de cada pestaña
+## Cómo mide la RAM de cada pestaña
 
 La tarjeta que aparece al pasar el cursor sobre una pestaña no usa un número inventado ni el heap de JavaScript:
 
@@ -77,6 +80,13 @@ La tarjeta que aparece al pasar el cursor sobre una pestaña no usa un número i
 
 ¿Se pierde algo al dormir? El DOM vivo de la página no se conserva: al reanudar se vuelve a cargar la URL. Se restauran URL, título, scroll, campos no sensibles, posición/estado del vídeo y la sesión (cookies) del perfil. Un estado efímero puramente JavaScript que la web no guarde en su URL/almacenamiento puede perderse, igual que al recargar la página.
 
+## Carga rápida y menos trabajo invisible (0.3.0)
+
+- `fast_loads` (activado por defecto) añade a WebView2: `--disable-background-networking`, `--disable-component-update`, `--disable-domain-reliability`, `--no-pings` y `--no-first-run`.
+- Las vistas de contenido se crean de forma perezosa; las páginas internas no crean ningún WebView2.
+- El bloqueo de anuncios y rastreadores ocurre en Rust (`WebResourceRequested`) antes de descargar o dibujar el recurso.
+- La barra de pestañas se redibuja por diferencias (`renderTabs`), sin reconstruir todos los nodos en cada actualización.
+
 ## Cómo medir
 
 ### Memoria (script incluido)
@@ -89,7 +99,7 @@ $env:APPDATA = "$iso\Roaming"; $env:LOCALAPPDATA = "$iso\Local"
 
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\measure-memory.ps1 `
   -Exe dist\KAZE.exe -WaitSeconds 10 -FreshProfile `
-  -OutFile research\memory-release-0.2.0-start.json
+  -OutFile research\memory-release-0.3.0-start.json
 ```
 
 `scripts/measure-memory.ps1`:
@@ -98,6 +108,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\measure-memory.ps1 `
 2. Lanza `KAZE.exe` y anota el tiempo hasta `MainWindowHandle != 0` (`StartupToFirstWindowMs`; este indicador puede adelantarse a que la interfaz esté dibujada, ver la tabla de tiempos medida con trazas).
 3. Reúne todos los procesos `kaze.exe` y sus descendientes (árbol `ParentProcessId`), más los `msedgewebview2.exe` cuya línea de comandos contiene `KAZE\WebView2`; excluye `conhost.exe`.
 4. Suma `WorkingSet64` y `PrivateMemorySize64` y guarda el JSON con el desglose por proceso y rol.
+
+Para las cifras de 0.3.0 se usó la misma lógica con el perfil aislado y filtrando los procesos `msedgewebview2.exe` cuyo `--user-data-dir` apunta a ese perfil temporal, de modo que una instancia de KAZE abierta en paralelo no contamina la medición; el resultado tiene el mismo formato JSON.
 
 ### Tiempos de arranque
 
@@ -109,7 +121,7 @@ Start-Process dist\KAZE.exe
 #   → perf: chrome webview ready → perf: ui html sent → perf: window visible → perf: ui ready
 ```
 
-La traza literal de la medición en frío y en caliente está en `research/logs-perf-0.2.0.txt`.
+La traza literal de la medición en frío y en caliente está en `research/logs-perf-0.3.0.txt`.
 
 ## Límites de las mediciones
 

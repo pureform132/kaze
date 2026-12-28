@@ -1,0 +1,28 @@
+﻿KAZE 0.3.0 release Â· KAZE_DEBUG=1 Â· perfil aislado (%APPDATA%/%LOCALAPPDATA% temporales) Â· 2026-12-28
+Comando: Start-Process dist\KAZE.exe  (sin CDP, con KAZE_DEBUG=1; se lee %APPDATA%\KAZE\kaze.log)
+
+--- FRESH (perfil limpio) ---
+1798497852024 perf: main enter
+1798497852032 perf: store loaded
+1798497852116 window init screen=1366x768 initial=1284.04x675.84 outer=1300x685 scale=1
+1798497852118 perf: window built
+1798497852159 perf: environment ready
+1798497855253 perf: chrome webview ready
+1798497855431 perf: ui html sent
+1798497855433 perf: window visible
+1798497856662 perf: ui ready
+
+--- SECOND (mismo perfil, segundo inicio) ---
+1798497858222 perf: main enter
+1798497858235 perf: store loaded
+1798497858345 window init screen=1366x768 initial=1284.04x675.84 outer=1300x685 scale=1
+1798497858348 perf: window built
+1798497858375 perf: environment ready
+1798497859680 perf: chrome webview ready
+1798497859733 perf: ui html sent
+1798497859734 perf: window visible
+1798497860824 perf: ui ready
+
+Resumen:
+- Fresh: main enter -> ui ready = 1798497856662 - 1798497852024 = 4638 ms
+- Second: main enter -> ui ready = 1798497860824 - 1798497858222 = 2602 ms

@@ -1,6 +1,10 @@
 use crate::blocklist::{self, BlockKind};
 use crate::engine::{self, WebViewHandle};
+use crate::extensions;
+use crate::import;
+use crate::micro;
 use crate::state::*;
+use crate::sqlite;
 use crate::url;
 use crate::AppEvent;
 use serde::{Deserialize, Serialize};
@@ -135,6 +139,12 @@ pub struct App {
     pub download_ops: HashMap<u64, ICoreWebView2DownloadOperation>,
     /// Tabs whose sleep snapshot is in flight: tab_id → optional IPC request id.
     pub sleep_pending: HashMap<u64, Option<u64>>,
+    /// «Limpiar datos al cerrar»: el borrado del perfil WebView2 ya se lanzó.
+    pub clear_started: bool,
+    /// La sesión ya se guardó en el cierre en curso.
+    pub saved_on_quit: bool,
+    /// IDs de scripts de content scripts registrados por vista (para actualizarlos al activar/desactivar).
+    pub ext_scripts: HashMap<u64, Vec<String>>,
 }
 
 fn find_tab(a: &App, id: u64) -> Option<&Tab> {
@@ -262,6 +272,7 @@ fn memory_limit(a: &App) -> usize {
 }
 
 fn close_view(a: &mut App, id: u64) {
+    a.ext_scripts.remove(&id);
     if let Some(view) = a.views.remove(&id) {
         unsafe {
             let _ = view.controller.SetIsVisible(false);
@@ -518,7 +529,7 @@ impl App {
         proxy: tao::event_loop::EventLoopProxy<AppEvent>,
         store: ProfileStore,
         webview_version: String,
-        open_url: Option<String>,
+        open_urls: Vec<String>,
     ) -> Self {
         let active_workspace = store.data.active_workspace.clone();
         let content_hwnd = create_content_container(hwnd);
@@ -543,23 +554,43 @@ impl App {
             closed_tabs: Vec::new(),
             download_ops: HashMap::new(),
             sleep_pending: HashMap::new(),
+            clear_started: false,
+            saved_on_quit: false,
+            ext_scripts: HashMap::new(),
         };
-        app.init_tabs(open_url);
+        app.init_tabs(open_urls);
         app
     }
 
-    fn init_tabs(&mut self, open_url: Option<String>) {
+    fn init_tabs(&mut self, open_urls: Vec<String>) {
         let settings = self.store.data.settings.clone();
         // url, title, workspace, pinned, zoom, sleeping, resume, active
         let mut initial: Vec<(String, String, String, bool, f64, bool, Option<ResumeState>, bool)> = Vec::new();
-        if let Some(u) = open_url {
-            let resolved = url::resolve_input(&u, &settings);
-            let title = if url::is_internal(&resolved) {
-                url::internal_title(&resolved).to_string()
-            } else {
-                url::host_of(&resolved)
-            };
-            initial.push((resolved, title, self.active_workspace.clone(), false, settings.default_zoom, false, None, true));
+        if !open_urls.is_empty() {
+            for (i, u) in open_urls.iter().enumerate() {
+                let resolved = url::resolve_input(u, &settings);
+                if resolved.is_empty() {
+                    continue;
+                }
+                let title = if url::is_internal(&resolved) {
+                    url::internal_title(&resolved).to_string()
+                } else {
+                    url::host_of(&resolved)
+                };
+                initial.push((
+                    resolved,
+                    title,
+                    self.active_workspace.clone(),
+                    false,
+                    settings.default_zoom,
+                    false,
+                    None,
+                    initial.is_empty() && i == 0,
+                ));
+            }
+        }
+        if !initial.is_empty() {
+            // Las URLs de la línea de comandos tienen prioridad sobre la sesión guardada.
         } else if settings.startup == "restore" && !self.store.data.session_tabs.is_empty() {
             for st in &self.store.data.session_tabs {
                 let u = if st.url.trim().is_empty() { "kaze://start".into() } else { st.url.clone() };
@@ -731,6 +762,10 @@ fn bootstrap_payload(a: &App) -> Value {
         "noise_mute": a.noise_mute,
         "light_mute": a.light_mute,
         "maximized": a.window.is_maximized(),
+        "extensions": extensions_public(&a.store.data.installed_extensions),
+        "imports": a.store.data.imports,
+        "micro_functions": micro::catalog_json(&a.store.data.settings),
+        "last_cleared_at": a.store.data.last_cleared_at,
     })
 }
 
@@ -755,6 +790,319 @@ pub fn default_downloads_dir() -> PathBuf {
 fn schedule_sync(app: &Rc<RefCell<App>>) {
     let proxy = { app.borrow().proxy.clone() };
     let _ = proxy.send_event(AppEvent::SyncActiveTab);
+}
+
+// ---------------------------------------------------------------------------
+// Extensiones: vista pública, registro de content scripts y refresh en caliente
+// ---------------------------------------------------------------------------
+
+fn ext_public(e: &InstalledExtension) -> Value {
+    json!({
+        "id": e.id,
+        "name": e.name,
+        "version": e.version,
+        "description": e.description,
+        "manifest_version": e.manifest_version,
+        "enabled": e.enabled,
+        "source": e.source,
+        "source_detail": e.source_detail,
+        "action_title": e.action_title,
+        "has_popup": e.popup.is_some(),
+        "content_blocks": e.content_scripts.len(),
+        "permissions": e.permissions,
+        "compatible": e.compatible,
+        "compatibility_note": e.compatibility_note,
+        "installed_at": e.installed_at,
+        "icon_letter": e.icon_letter,
+        "icon_color": e.icon_color,
+    })
+}
+
+fn extensions_public(exts: &[InstalledExtension]) -> Value {
+    Value::Array(exts.iter().map(ext_public).collect())
+}
+
+fn push_extensions(app: &Rc<RefCell<App>>) {
+    let payload = {
+        let a = app.borrow();
+        json!({"type": "extensions", "extensions": extensions_public(&a.store.data.installed_extensions)})
+    };
+    post_to_ui(app, &payload);
+}
+
+fn push_imports(app: &Rc<RefCell<App>>) {
+    let payload = {
+        let a = app.borrow();
+        json!({"type": "imports", "imports": a.store.data.imports})
+    };
+    post_to_ui(app, &payload);
+}
+
+fn upsert_extension(data: &mut PersistedData, mut ext: InstalledExtension) {
+    if let Some(pos) = data.installed_extensions.iter().position(|e| e.id == ext.id) {
+        // Reinstalar mantiene el estado activado/desactivado que eligió el usuario.
+        ext.enabled = data.installed_extensions[pos].enabled;
+        data.installed_extensions[pos] = ext;
+    } else {
+        data.installed_extensions.push(ext);
+    }
+}
+
+fn clear_extension_scripts(a: &mut App, tab_id: u64, webview: &ICoreWebView2) {
+    if let Some(ids) = a.ext_scripts.remove(&tab_id) {
+        for id in ids {
+            let w = engine::wide(&id);
+            unsafe {
+                let _ = webview.RemoveScriptToExecuteOnDocumentCreated(PCWSTR(w.as_ptr()));
+            }
+        }
+    }
+}
+
+/// Registra el paquete de content scripts de las extensiones activas para los
+/// documentos futuros de esta vista (WebView2 lo ejecuta en cada navegación).
+fn add_extension_script(app: &Rc<RefCell<App>>, tab_id: u64, webview: &ICoreWebView2) {
+    let bundle = {
+        let a = app.borrow();
+        extensions::build_content_bundle(&a.store.data.installed_extensions)
+    };
+    if bundle.trim().is_empty() {
+        return;
+    }
+    let weak = Rc::downgrade(app);
+    let handler = AddScriptToExecuteOnDocumentCreatedCompletedHandler::create(Box::new(move |res, id| {
+        if res.is_ok() && !id.is_empty() {
+            if let Some(app) = weak.upgrade() {
+                app.borrow_mut().ext_scripts.entry(tab_id).or_default().push(id);
+            }
+        }
+        Ok(())
+    }));
+    let w = engine::wide(&bundle);
+    unsafe {
+        let _ = webview.AddScriptToExecuteOnDocumentCreated(PCWSTR(w.as_ptr()), &handler);
+    }
+}
+
+/// Re-registra los content scripts en todas las vistas abiertas y los aplica a
+/// la página actual (las extensiones nuevas se ejecutan sin recargar; las
+/// desactivadas dejan de inyectarse y se retira su CSS; su JS ya ejecutado no
+/// se puede deshacer hasta recargar). Las pestañas privadas nunca reciben
+/// extensiones.
+fn refresh_extension_runtime(app: &Rc<RefCell<App>>) {
+    let views: Vec<(u64, WebViewHandle, bool)> = {
+        let a = app.borrow();
+        a.tabs
+            .iter()
+            .filter_map(|t| a.views.get(&t.id).map(|v| (t.id, v.clone(), t.private)))
+            .collect()
+    };
+    for (tab_id, view, private) in views {
+        clear_extension_scripts(&mut app.borrow_mut(), tab_id, &view.webview);
+        let (bundle, active_ids) = {
+            let a = app.borrow();
+            let active: Vec<String> = a
+                .store
+                .data
+                .installed_extensions
+                .iter()
+                .filter(|e| e.enabled)
+                .map(|e| e.id.clone())
+                .collect();
+            (extensions::build_content_bundle(&a.store.data.installed_extensions), active)
+        };
+        if private {
+            continue;
+        }
+        let cleanup = format!(
+            "(function(){{try{{var A={};document.querySelectorAll('style[data-kaze-ext]').forEach(function(s){{if(A.indexOf(s.getAttribute('data-kaze-ext'))<0)s.remove();}});}}catch(e){{}}}})();",
+            serde_json::to_string(&active_ids).unwrap_or_else(|_| "[]".into())
+        );
+        engine::execute_script(&view.webview, &cleanup);
+        if !bundle.trim().is_empty() {
+            add_extension_script(app, tab_id, &view.webview);
+            engine::execute_script(&view.webview, &bundle);
+        }
+    }
+}
+
+/// Lanza la instalación de una extensión en segundo plano (descarga CRX/ZIP o lee
+/// una carpeta local) y devuelve el resultado por el bucle de eventos.
+fn spawn_extension_install(app: &Rc<RefCell<App>>, origin: String, input: String) {
+    let proxy = { app.borrow().proxy.clone() };
+    let now = now_ms();
+    std::thread::spawn(move || {
+        use windows::Win32::System::Com::{CoInitializeEx, CoUninitialize, COINIT_APARTMENTTHREADED};
+        unsafe {
+            let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+        }
+        let result = extensions::install_from_value(&input, now);
+        unsafe {
+            CoUninitialize();
+        }
+        let _ = proxy.send_event(AppEvent::ExtensionInstalled { origin, result });
+    });
+}
+
+/// Aplica el resultado de una instalación en segundo plano (manual o importación).
+pub fn finish_extension_install(
+    app: &Rc<RefCell<App>>,
+    origin: &str,
+    result: std::result::Result<InstalledExtension, String>,
+) {
+    let manual_reply: Option<u64> = origin.strip_prefix("manual|").and_then(|s| s.parse::<u64>().ok());
+    let import_id: Option<u64> = origin.strip_prefix("import|").and_then(|s| s.parse::<u64>().ok());
+    let mut reply_error: Option<String> = None;
+    let mut ok_public: Option<Value> = None;
+    match result {
+        Ok(ext) => {
+            let public = ext_public(&ext);
+            let toast_msg = format!("Extensión instalada: {} {}. {}", ext.name, ext.version, ext.compatibility_note);
+            {
+                let mut a = app.borrow_mut();
+                upsert_extension(&mut a.store.data, ext);
+                if let Some(rid) = import_id {
+                    if let Some(rec) = a.store.data.imports.iter_mut().find(|r| r.id == rid) {
+                        rec.extensions_ok += 1;
+                        rec.extensions_queued = rec.extensions_queued.saturating_sub(1);
+                    }
+                }
+                let _ = a.store.save();
+            }
+            refresh_extension_runtime(app);
+            push_extensions(app);
+            if import_id.is_some() {
+                push_imports(app);
+            }
+            if manual_reply.is_some() {
+                ok_public = Some(public);
+            } else if import_id.is_none() {
+                post_to_ui(app, &json!({"type":"toast","kind":"success","message": toast_msg}));
+            }
+        }
+        Err(err) => {
+            let message = format!("No se pudo instalar la extensión: {err}");
+            if let Some(rid) = import_id {
+                {
+                    let mut a = app.borrow_mut();
+                    if let Some(rec) = a.store.data.imports.iter_mut().find(|r| r.id == rid) {
+                        rec.extensions_failed += 1;
+                        rec.extensions_queued = rec.extensions_queued.saturating_sub(1);
+                        rec.notes.push(message.clone());
+                    }
+                    let _ = a.store.save();
+                }
+                push_imports(app);
+            } else if manual_reply.is_some() {
+                reply_error = Some(message);
+            } else {
+                post_to_ui(app, &json!({"type":"toast","kind":"error","message": message}));
+            }
+        }
+    }
+    if let Some(id) = manual_reply {
+        let payload = if let Some(data) = ok_public {
+            json!({"type":"reply","id": id, "ok": true, "data": data})
+        } else {
+            json!({"type":"reply","id": id, "ok": false, "error": reply_error.unwrap_or_else(|| "Instalación cancelada".into())})
+        };
+        post_to_ui(app, &payload);
+    }
+}
+
+/// Borra caché, cookies y almacenamiento del perfil WebView2 mediante
+/// `ICoreWebView2Profile2::ClearBrowsingDataAll` y limpia el historial/descargas
+/// gestionados por KAZE (conserva marcadores, notas, extensiones y contraseñas).
+fn clear_browsing_data_async(app: &Rc<RefCell<App>>, request_id: Option<u64>) -> Result<Value, String> {
+    let webview = { app.borrow().chrome.webview.clone() };
+    let w13 = webview
+        .cast::<ICoreWebView2_13>()
+        .map_err(|_| "El runtime WebView2 no permite borrar datos del perfil".to_string())?;
+    let profile = unsafe { w13.Profile() }.map_err(|e| format!("Perfil WebView2: {e}"))?;
+    let p2 = profile
+        .cast::<ICoreWebView2Profile2>()
+        .map_err(|_| "El runtime WebView2 no expone ClearBrowsingDataAll".to_string())?;
+    {
+        let mut a = app.borrow_mut();
+        a.store.data.history.clear();
+        a.store.data.downloads.retain(|d| matches!(d.state.as_str(), "downloading" | "paused"));
+        a.store.data.stats.pages_visited = 0;
+        a.store.data.last_cleared_at = now_ms();
+        let _ = a.store.save();
+    }
+    let weak = Rc::downgrade(app);
+    let handler = ClearBrowsingDataCompletedHandler::create(Box::new(move |res| {
+        let Some(app) = weak.upgrade() else { return Ok(()); };
+        let at = now_ms();
+        let outcome: std::result::Result<Value, String> = match res {
+            Ok(()) => {
+                // El borrado del perfil WebView2 puede tardar; se guarda la hora real
+                // de finalización para que disco e interfaz coincidan.
+                {
+                    let mut a = app.borrow_mut();
+                    a.store.data.last_cleared_at = at;
+                    let _ = a.store.save();
+                }
+                Ok(json!({"cleared": true, "at": at}))
+            }
+            Err(err) => Err(format!("No se pudieron borrar todos los datos del perfil: {err}")),
+        };
+        if let Some(id) = request_id {
+            let payload = match &outcome {
+                Ok(data) => json!({"type":"reply","id": id, "ok": true, "data": data}),
+                Err(err) => json!({"type":"reply","id": id, "ok": false, "error": err}),
+            };
+            post_to_ui(&app, &payload);
+        }
+        push_data(&app, "history", "history");
+        push_data(&app, "downloads", "downloads");
+        push_data(&app, "stats", "stats");
+        if outcome.is_ok() {
+            post_to_ui(&app, &json!({"type":"toast","kind":"success","message":"Caché, cookies e historial borrados."}));
+        }
+        Ok(())
+    }));
+    unsafe { p2.ClearBrowsingDataAll(&handler) }.map_err(|e| format!("No se pudo iniciar el borrado de datos: {e}"))?;
+    Ok(json!(DEFERRED_REPLY))
+}
+
+fn is_local_host(host: &str) -> bool {
+    let h = host.trim_end_matches('.').to_lowercase();
+    if h.is_empty()
+        || h == "localhost"
+        || h == "::1"
+        || h.starts_with("127.")
+        || h.ends_with(".local")
+        || h.ends_with(".localhost")
+        || h.starts_with("192.168.")
+        || h.starts_with("10.")
+        || h.starts_with("169.254.")
+        || !h.contains('.')
+    {
+        return true;
+    }
+    if let Some(rest) = h.strip_prefix("172.") {
+        if let Some(second) = rest.split('.').next().and_then(|s| s.parse::<u8>().ok()) {
+            if (16..=31).contains(&second) {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+/// Convierte `http://ejemplo.com/...` en `https://...`; devuelve None para hosts locales.
+fn upgrade_http_to_https(uri: &str) -> Option<String> {
+    let rest = uri.strip_prefix("http://")?;
+    let host = url::host_of(uri);
+    if is_local_host(&host) {
+        return None;
+    }
+    Some(format!("https://{rest}"))
+}
+
+fn is_https_only_blocked(uri: &str) -> bool {
+    uri.starts_with("http://") && upgrade_http_to_https(uri).is_some()
 }
 
 pub fn sync_active_tab(app: &Rc<RefCell<App>>) -> Result<(), String> {
@@ -822,6 +1170,11 @@ fn create_content_view(
         let _ = webview.AddWebResourceRequestedFilter(w!("*"), COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL);
     }
     install_content_handlers(app, tab_id, &view, private)?;
+    // Las extensiones se inyectan en documentos futuros de esta vista; las pestañas
+    // privadas quedan libres de extensiones para no filtrar su actividad.
+    if !private {
+        add_extension_script(app, tab_id, &webview);
+    }
 
     {
         let mut a = app.borrow_mut();
@@ -849,7 +1202,7 @@ fn create_content_view(
         if visible {
             place_content_container(&a, a.layout.x, a.layout.y, a.layout.w, a.layout.h, true);
         }
-        let muted = a.noise_mute || tab.as_ref().map(|t| t.muted).unwrap_or(false);
+        let muted = a.noise_mute || a.store.data.settings.focus_mode || tab.as_ref().map(|t| t.muted).unwrap_or(false);
         let zoom = tab.as_ref().map(|t| t.zoom).unwrap_or(1.0);
         if let Some(v) = a.views.get(&tab_id) {
             unsafe {
@@ -1160,6 +1513,18 @@ fn install_content_handlers(
                                 let uri = engine::pwstr_to_string(uri);
                                 debug_log(&format!("NavigationStarting tab={tab_id} uri={uri}"));
                                 if let Some(app) = weak.upgrade() {
+                                    // Solo HTTPS: las navegaciones principales http:// se cancelan y
+                                    // se reenvían como https:// (los hosts locales quedan exentos).
+                                    let https_only = app.borrow().store.data.settings.https_only;
+                                    if https_only {
+                                        if let Some(upgraded) = upgrade_http_to_https(&uri) {
+                                            let _ = args.SetCancel(true);
+                                            let proxy = { app.borrow().proxy.clone() };
+                                            debug_log(&format!("https_only upgrade tab={tab_id} {uri} -> {upgraded}"));
+                                            let _ = proxy.send_event(AppEvent::NavigateUrl { tab_id, url: upgraded });
+                                            return Ok(());
+                                        }
+                                    }
                                     let payload = {
                                         let mut a = app.borrow_mut();
                                         if let Some(t) = find_tab_mut(&mut a, tab_id) {
@@ -1289,18 +1654,58 @@ fn install_content_handlers(
                     &WebResourceRequestedEventHandler::create(Box::new(move |_sender, args| {
                         let Some(args) = args else { return Ok(()); };
                         let Some(app) = weak.upgrade() else { return Ok(()); };
-                        let (ad_block, tracker_block, extra, exceptions, env, page_host) = {
+                        let (ad_block, tracker_block, dnt, gpc, https_only, extra, exceptions, env, page_host) = {
                             let a = app.borrow();
                             let s = &a.store.data.settings;
                             (
                                 s.ad_block,
                                 s.tracker_block,
+                                s.dnt,
+                                s.gpc,
+                                s.https_only,
                                 blocklist::custom_domains(&s.blocklist_extra),
                                 s.site_exceptions.clone(),
                                 a.env.clone(),
                                 find_tab(&a, tab_id).map(|t| url::host_of(&t.url)).unwrap_or_default(),
                             )
                         };
+                        let request = args.Request()?;
+                        let mut uri = PWSTR::null();
+                        request.Uri(&mut uri)?;
+                        let uri = engine::pwstr_to_string(uri);
+
+                        // Cabeceras de privacidad en todas las peticiones web (incluidas
+                        // subpeticiones y redirecciones que pasan por este filtro).
+                        if dnt || gpc {
+                            if let Ok(headers) = request.Headers() {
+                                if dnt {
+                                    let k = engine::wide("DNT");
+                                    let v = engine::wide("1");
+                                    let _ = headers.SetHeader(PCWSTR(k.as_ptr()), PCWSTR(v.as_ptr()));
+                                }
+                                if gpc {
+                                    let k = engine::wide("Sec-GPC");
+                                    let v = engine::wide("1");
+                                    let _ = headers.SetHeader(PCWSTR(k.as_ptr()), PCWSTR(v.as_ptr()));
+                                }
+                            }
+                        }
+
+                        // Solo HTTPS: bloquea subrecursos http:// (imágenes, scripts, XHR…)
+                        // que intenten romper la conexión cifrada. Los hosts locales quedan exentos.
+                        if https_only && is_https_only_blocked(&uri) {
+                            let reason = engine::wide("Blocked by KAZE HTTPS-only");
+                            let headers = engine::wide("Content-Type: text/plain");
+                            let response = env.CreateWebResourceResponse(
+                                None,
+                                403,
+                                PCWSTR(reason.as_ptr()),
+                                PCWSTR(headers.as_ptr()),
+                            )?;
+                            args.SetResponse(&response)?;
+                            return Ok(());
+                        }
+
                         if !(ad_block || tracker_block) {
                             return Ok(());
                         }
@@ -1308,10 +1713,6 @@ fn install_content_handlers(
                         if exceptions.iter().any(|e| blocklist::matches_domain(&page_host, e)) {
                             return Ok(());
                         }
-                        let request = args.Request()?;
-                        let mut uri = PWSTR::null();
-                        request.Uri(&mut uri)?;
-                        let uri = engine::pwstr_to_string(uri);
                         let host = url::host_of(&uri);
                         if let Some(kind) = blocklist::classify(&host, ad_block, tracker_block, &extra, &[]) {
                             let reason = engine::wide("Blocked by KAZE");
@@ -1657,6 +2058,8 @@ fn push_data(app: &Rc<RefCell<App>>, kind: &str, field: &str) {
             "workspaces" => serde_json::to_value(&a.store.data.workspaces).unwrap_or(Value::Null),
             "settings" => serde_json::to_value(&a.store.data.settings).unwrap_or(Value::Null),
             "stats" => serde_json::to_value(&a.store.data.stats).unwrap_or(Value::Null),
+            "imports" => serde_json::to_value(&a.store.data.imports).unwrap_or(Value::Null),
+            "extensions" => extensions_public(&a.store.data.installed_extensions),
             _ => Value::Null,
         };
         (a.chrome.webview.clone(), value)
@@ -1852,6 +2255,71 @@ fn close_tab(app: &Rc<RefCell<App>>, id: u64) -> Result<(), String> {
     schedule_sync(app);
     push_tabs(app);
     Ok(())
+}
+
+/// Cierra varias pestañas de una vez (nunca la pestaña activa) conservando el
+/// historial de deshacer. Devuelve cuántas se cerraron.
+fn close_tabs_bulk(app: &Rc<RefCell<App>>, ids: &[u64]) -> usize {
+    if ids.is_empty() {
+        return 0;
+    }
+    let closed = {
+        let mut a = app.borrow_mut();
+        let active = a.active_tab;
+        let tabs = std::mem::take(&mut a.tabs);
+        let mut kept: Vec<Tab> = Vec::with_capacity(tabs.len());
+        let mut closed = 0usize;
+        for tab in tabs {
+            if tab.id != active && ids.contains(&tab.id) {
+                close_view(&mut a, tab.id);
+                if !tab.private {
+                    a.closed_tabs.push(tab);
+                    if a.closed_tabs.len() > MAX_CLOSED_TABS {
+                        a.closed_tabs.remove(0);
+                    }
+                }
+                closed += 1;
+            } else {
+                kept.push(tab);
+            }
+        }
+        a.tabs = kept;
+        a.save_session();
+        closed
+    };
+    if closed > 0 {
+        schedule_sync(app);
+        push_tabs(app);
+    }
+    closed
+}
+
+/// Navegación diferida desde un callback (p. ej. actualización a HTTPS): reutiliza
+/// la vista existente sin recrearla y conserva su historial.
+pub fn navigate_tab_deferred(app: &Rc<RefCell<App>>, tab_id: u64, url: &str) -> Result<(), String> {
+    let view = {
+        let a = app.borrow();
+        a.views.get(&tab_id).map(|v| v.webview.clone())
+    };
+    if let Some(webview) = view {
+        {
+            let mut a = app.borrow_mut();
+            if let Some(t) = find_tab_mut(&mut a, tab_id) {
+                t.url = url.to_string();
+                t.internal = url::is_internal(url);
+                t.loading = true;
+                t.error = None;
+                t.history = vec![url.to_string()];
+                t.history_index = 0;
+            }
+            a.save_session();
+        }
+        engine::navigate(&webview, url)?;
+        push_tabs(app);
+        Ok(())
+    } else {
+        navigate_tab(app, url, Some(tab_id))
+    }
 }
 
 fn navigate_tab(app: &Rc<RefCell<App>>, input: &str, tab_id: Option<u64>) -> Result<(), String> {
@@ -2226,10 +2694,101 @@ fn dispatch(app: &Rc<RefCell<App>>, cmd: &str, args: &Value, request_id: Option<
             }
             Ok(json!({"id": id}))
         }
+        "tab_new_many" => {
+            // Enlaces soltados sobre la barra de pestañas (desde otra pestaña, navegador o app).
+            let urls: Vec<String> = args
+                .get("urls")
+                .and_then(|v| v.as_array())
+                .map(|arr| {
+                    arr.iter()
+                        .filter_map(|u| u.as_str().map(|s| s.trim().to_string()))
+                        .filter(|s| !s.is_empty())
+                        .take(24)
+                        .collect()
+                })
+                .unwrap_or_default();
+            if urls.is_empty() {
+                return Err("No hay enlaces que abrir".into());
+            }
+            let private = args.get("private").and_then(|v| v.as_bool()).unwrap_or(false);
+            let activate = args.get("activate").and_then(|v| v.as_bool()).unwrap_or(true);
+            let workspace = args.get("workspace").and_then(|v| v.as_str()).map(|s| s.to_string());
+            let mut ids: Vec<u64> = Vec::new();
+            let total = urls.len();
+            for (i, raw) in urls.iter().enumerate() {
+                let should_activate = activate && i + 1 == total;
+                match open_tab(app, raw, should_activate, private, workspace.clone()) {
+                    Ok(id) => ids.push(id),
+                    Err(err) => return Err(format!("No se pudo abrir «{raw}»: {err}")),
+                }
+            }
+            if activate {
+                schedule_sync(app);
+            }
+            Ok(json!({"ids": ids, "count": ids.len()}))
+        }
         "tab_close" => {
             let id = args.get("id").and_then(|v| v.as_u64()).unwrap_or_else(|| app.borrow().active_tab);
             close_tab(app, id)?;
             Ok(json!(true))
+        }
+        "tab_close_others" => {
+            let ids: Vec<u64> = {
+                let a = app.borrow();
+                let active = a.active_tab;
+                a.tabs
+                    .iter()
+                    .filter(|t| t.id != active && t.workspace == a.active_workspace && !t.pinned)
+                    .map(|t| t.id)
+                    .collect()
+            };
+            let closed = close_tabs_bulk(app, &ids);
+            Ok(json!({"closed": closed}))
+        }
+        "tab_close_right" => {
+            let ids: Vec<u64> = {
+                let a = app.borrow();
+                let active = a.active_tab;
+                let ws = a.active_workspace.clone();
+                match a.tabs.iter().position(|t| t.id == active) {
+                    Some(idx) => a
+                        .tabs
+                        .iter()
+                        .skip(idx + 1)
+                        .filter(|t| t.workspace == ws && !t.pinned)
+                        .map(|t| t.id)
+                        .collect(),
+                    None => Vec::new(),
+                }
+            };
+            let closed = close_tabs_bulk(app, &ids);
+            Ok(json!({"closed": closed}))
+        }
+        "tab_close_duplicates" => {
+            let ids: Vec<u64> = {
+                let a = app.borrow();
+                let active = a.active_tab;
+                let ws = a.active_workspace.clone();
+                let norm = |u: &str| u.trim().trim_end_matches('/').to_string();
+                let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
+                for t in a.tabs.iter().filter(|t| t.workspace == ws) {
+                    if t.pinned || t.id == active {
+                        seen.insert(norm(&t.url));
+                    }
+                }
+                let mut ids = Vec::new();
+                for t in a.tabs.iter().filter(|t| t.workspace == ws) {
+                    if t.id == active || t.pinned || url::is_internal(&t.url) {
+                        continue;
+                    }
+                    if !seen.insert(norm(&t.url)) {
+                        ids.push(t.id);
+                    }
+                }
+                ids
+            };
+            let closed = close_tabs_bulk(app, &ids);
+            Ok(json!({"closed": closed}))
         }
         "tab_activate" => {
             let id = args.get("id").and_then(|v| v.as_u64()).ok_or("Falta id")?;
@@ -2748,7 +3307,16 @@ fn dispatch(app: &Rc<RefCell<App>>, cmd: &str, args: &Value, request_id: Option<
             if key.starts_with("eye_") {
                 apply_page_eye_all(app);
             }
+            if key == "focus_mode" {
+                let (nm, fm) = {
+                    let a = app.borrow();
+                    (a.noise_mute, a.store.data.settings.focus_mode)
+                };
+                set_all_muted(app, nm || fm);
+            }
             push_data(app, "settings", "settings");
+            let micro_now = { micro::catalog_json(&app.borrow().store.data.settings) };
+            post_to_ui(app, &json!({"type":"micro_functions","micro_functions": micro_now}));
             Ok(json!(true))
         }
         "settings_reset" => {
@@ -2757,8 +3325,12 @@ fn dispatch(app: &Rc<RefCell<App>>, cmd: &str, args: &Value, request_id: Option<
                 a.store.data.settings = Settings::default();
                 let _ = a.store.save();
             }
+            set_all_muted(app, false);
+            apply_page_eye_all(app);
             push_data(app, "settings", "settings");
             post_to_ui(app, &json!({"type":"settings_reset"}));
+            let micro_now = { micro::catalog_json(&app.borrow().store.data.settings) };
+            post_to_ui(app, &json!({"type":"micro_functions","micro_functions": micro_now}));
             Ok(json!(true))
         }
         "data_export" => {
@@ -2917,8 +3489,12 @@ fn dispatch(app: &Rc<RefCell<App>>, cmd: &str, args: &Value, request_id: Option<
         }
         "noise_mute" => {
             let on = args.get("enabled").and_then(|v| v.as_bool()).unwrap_or(false);
-            app.borrow_mut().noise_mute = on;
-            set_all_muted(app, on);
+            let focus = {
+                let mut a = app.borrow_mut();
+                a.noise_mute = on;
+                a.store.data.settings.focus_mode
+            };
+            set_all_muted(app, on || focus);
             Ok(json!({"enabled": on}))
         }
         "pause_media" => {
@@ -2990,6 +3566,204 @@ fn dispatch(app: &Rc<RefCell<App>>, cmd: &str, args: &Value, request_id: Option<
             cmd.spawn().map_err(|e| format!("No se pudo abrir otra ventana: {e}"))?;
             Ok(json!(true))
         }
+        "micro_list" => {
+            let catalog = { micro::catalog_json(&app.borrow().store.data.settings) };
+            Ok(catalog)
+        }
+        "micro_set" => {
+            let micro_id = args.get("id").and_then(|v| v.as_str()).unwrap_or("");
+            let enabled = args
+                .get("enabled")
+                .and_then(|v| v.as_bool())
+                .ok_or_else(|| "Falta el estado del interruptor".to_string())?;
+            let (catalog, focus_mode) = {
+                let mut a = app.borrow_mut();
+                micro::apply_toggle(&mut a.store.data.settings, micro_id, enabled)?;
+                let _ = a.store.save();
+                let focus_mode = if micro_id == "focus_mode" { Some(a.store.data.settings.focus_mode) } else { None };
+                (micro::catalog_json(&a.store.data.settings), focus_mode)
+            };
+            if let Some(fm) = focus_mode {
+                let nm = { app.borrow().noise_mute };
+                set_all_muted(app, nm || fm);
+            }
+            push_data(app, "settings", "settings");
+            post_to_ui(app, &json!({"type":"micro_functions","micro_functions": catalog.clone()}));
+            Ok(catalog)
+        }
+        "extensions_list" => {
+            let list = { extensions_public(&app.borrow().store.data.installed_extensions) };
+            Ok(json!({"extensions": list}))
+        }
+        "extension_install" => {
+            let input = args.get("input").and_then(|v| v.as_str()).unwrap_or("").trim().to_string();
+            if input.is_empty() {
+                return Err("Escribe un ID de Chrome Web Store, una URL .crx/.zip o una ruta local".into());
+            }
+            let origin = match request_id {
+                Some(id) => format!("manual|{id}"),
+                None => "manual".to_string(),
+            };
+            spawn_extension_install(app, origin, input);
+            Ok(json!(DEFERRED_REPLY))
+        }
+        "extension_toggle" => {
+            let eid = args.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
+            let enabled = args
+                .get("enabled")
+                .and_then(|v| v.as_bool())
+                .ok_or_else(|| "Falta el estado de la extensión".to_string())?;
+            let found = {
+                let mut a = app.borrow_mut();
+                let found = if let Some(ext) = a.store.data.installed_extensions.iter_mut().find(|e| e.id == eid) {
+                    ext.enabled = enabled;
+                    true
+                } else {
+                    false
+                };
+                if found {
+                    let _ = a.store.save();
+                }
+                found
+            };
+            if !found {
+                return Err("Extensión no encontrada".into());
+            }
+            refresh_extension_runtime(app);
+            push_extensions(app);
+            Ok(json!({"id": eid, "enabled": enabled}))
+        }
+        "extension_remove" => {
+            let eid = args.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
+            let removed = {
+                let mut a = app.borrow_mut();
+                let before = a.store.data.installed_extensions.len();
+                a.store.data.installed_extensions.retain(|e| e.id != eid);
+                let removed = a.store.data.installed_extensions.len() != before;
+                if removed {
+                    let _ = a.store.save();
+                }
+                removed
+            };
+            if !removed {
+                return Err("Extensión no encontrada".into());
+            }
+            refresh_extension_runtime(app);
+            push_extensions(app);
+            Ok(json!({"id": eid, "removed": true}))
+        }
+        "extension_popup" => {
+            let eid = args.get("id").and_then(|v| v.as_str()).unwrap_or("");
+            let (name, title, html) = {
+                let a = app.borrow();
+                let ext = a
+                    .store
+                    .data
+                    .installed_extensions
+                    .iter()
+                    .find(|e| e.id == eid)
+                    .ok_or_else(|| "Extensión no encontrada".to_string())?;
+                if !ext.enabled {
+                    return Err("Activa la extensión para abrir su popup".into());
+                }
+                let html = ext
+                    .popup
+                    .clone()
+                    .ok_or_else(|| "Esta extensión no declara un popup".to_string())?;
+                let title = if ext.action_title.trim().is_empty() { ext.name.clone() } else { ext.action_title.clone() };
+                (ext.name.clone(), title, html)
+            };
+            Ok(json!({"id": eid, "name": name, "title": title, "html": html}))
+        }
+        "import_scan" => {
+            let browsers = import::scan_browsers();
+            Ok(json!({
+                "browsers": browsers,
+                "sqlite": sqlite::available(),
+                "count": browsers.len(),
+            }))
+        }
+        "import_run" => {
+            let profile_id = args.get("profile").and_then(|v| v.as_str()).unwrap_or("");
+            let opts = import::ImportOptions {
+                history: args.get("history").and_then(|v| v.as_bool()).unwrap_or(true),
+                bookmarks: args.get("bookmarks").and_then(|v| v.as_bool()).unwrap_or(true),
+                extensions: args.get("extensions").and_then(|v| v.as_bool()).unwrap_or(true),
+            };
+            let profile = import::scan_browsers()
+                .into_iter()
+                .find(|p| p.id == profile_id)
+                .ok_or_else(|| "Ese perfil ya no está disponible. Vuelve a analizar los navegadores.".to_string())?;
+            let now = now_ms();
+            let (record, queued): (ImportRecord, Vec<String>) = {
+                let mut a = app.borrow_mut();
+                let outcome = import::run_import(&mut a.store.data, &profile, &opts, now);
+                let rid = a.store.data.alloc_id();
+                let mut record = ImportRecord {
+                    id: rid,
+                    browser: profile.label.clone(),
+                    profile: profile.profile.clone(),
+                    bookmarks: outcome.bookmarks_added,
+                    history: outcome.history_added,
+                    extensions_ok: 0,
+                    extensions_queued: 0,
+                    extensions_failed: 0,
+                    imported_at: now,
+                    notes: outcome.notes.clone(),
+                };
+                for cand in &outcome.local_exts {
+                    if let Some(local) = &cand.local {
+                        match extensions::load_from_path(local, None, "import", now) {
+                            Ok(ext) => {
+                                upsert_extension(&mut a.store.data, ext);
+                                record.extensions_ok += 1;
+                            }
+                            Err(err) => {
+                                record.extensions_failed += 1;
+                                record.notes.push(format!("{}: {err}", cand.name));
+                            }
+                        }
+                    }
+                }
+                let mut queued: Vec<String> = Vec::new();
+                for cand in &outcome.store_exts {
+                    if let Some(store_id) = &cand.store_id {
+                        if a.store.data.installed_extensions.iter().any(|e| &e.id == store_id) {
+                            record.notes.push(format!("{} ya estaba instalada en KAZE", cand.name));
+                            continue;
+                        }
+                        if !queued.contains(store_id) {
+                            queued.push(store_id.clone());
+                        }
+                    }
+                }
+                record.extensions_queued = queued.len() as u32;
+                if outcome.skipped_exts > 0 {
+                    record.notes.push(format!(
+                        "{} extensión(es) omitida(s): sin paquete local o de una tienda no compatible",
+                        outcome.skipped_exts
+                    ));
+                }
+                a.store.data.imports.insert(0, record.clone());
+                let _ = a.store.save();
+                (record, queued)
+            };
+            let record_id = record.id;
+            if record.extensions_ok > 0 {
+                refresh_extension_runtime(app);
+                push_extensions(app);
+            }
+            let queued_count = queued.len();
+            for store_id in queued {
+                spawn_extension_install(app, format!("import|{record_id}"), store_id);
+            }
+            push_data(app, "bookmarks", "bookmarks");
+            push_data(app, "history", "history");
+            push_data(app, "imports", "imports");
+            push_data(app, "stats", "stats");
+            Ok(json!({"record": record, "queued": queued_count}))
+        }
+        "clear_browsing_data" => clear_browsing_data_async(app, request_id),
         "ai_ask" => {
             let prompt = args.get("prompt").and_then(|v| v.as_str()).unwrap_or("");
             let page_title = args.get("page_title").and_then(|v| v.as_str()).unwrap_or("");

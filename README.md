@@ -12,7 +12,7 @@ Código abierto bajo licencia MIT.
 
 [**Descargar KAZE.exe**](https://github.com/pureform132/kaze/releases/latest) · [Ingeniería inversa de Opera Air (REA)](docs/REA-OPERA-AIR.md) · [Paridad de funciones](docs/PARITY.md) · [Arquitectura](docs/ARCHITECTURE.md) · [Rendimiento](docs/PERFORMANCE.md) · [Pruebas](docs/TESTING.md) · [Prueba manual](docs/MANUAL-TEST.md)
 
-**Novedades 0.2.0:** las páginas web ya se dibujan de verdad delante de la interfaz (antes quedaban tapadas y solo se veía «El viento sigue cargando…»), desaparece la franja superior, se añade **RAM real por pestaña al pasar el cursor + modo Sleep** (apaga la vista WebView2 de la pestaña sin cerrarla y restaura scroll, campos y posición del vídeo), popups de acceso compatibles con OAuth, autocompletado/contraseñas, barra de marcadores opcional, Eye Support y más. Detalle completo en [`docs/RELEASE_NOTES-0.2.0.md`](docs/RELEASE_NOTES-0.2.0.md).
+**Novedades 0.3.0:** **suelta enlaces sobre la barra de pestañas** para abrirlos como pestaña nueva, **30 micro-funciones** inspiradas en Opera Air (panel propio, 10 de Bienestar + 10 de Pestañas + 10 de Privacidad), **extensiones ligeras** (Chrome Web Store por ID/URL, `.crx`/`.zip` por URL o locales y carpetas desempaquetadas; content scripts + popup), **importar historial, marcadores y extensiones** de Chrome, Edge, Brave, Opera, Vivaldi, Firefox y más, **DNT/GPC, Solo HTTPS, limpiar al cerrar/ahora y carga rápida**, **paleta de comandos (`Ctrl+Shift+P`)**, modo enfoque, aviso de pausa y **animaciones al abrir, cambiar y cerrar pestañas**. Detalle completo en [`docs/RELEASE_NOTES-0.3.0.md`](docs/RELEASE_NOTES-0.3.0.md).
 
 </div>
 
@@ -31,6 +31,14 @@ Código abierto bajo licencia MIT.
 | Página web real visible | RAM por pestaña + Dormir | Pestaña en reposo (0 MB) |
 | :---: | :---: | :---: |
 | ![example.com dentro de KAZE](docs/screenshots/14-external-page-example.png) | ![Tarjeta de hover con la RAM real de la pestaña](docs/screenshots/15-tab-hover-ram.png) | ![Pantalla de pestaña dormida](docs/screenshots/16-sleep-screen.png) |
+
+| Micro-funciones (30) | Extensiones ligeras | Importar datos |
+| :---: | :---: | :---: |
+| ![Panel Micro-funciones de KAZE](docs/screenshots/17-micro-functions.png) | ![Panel Extensiones de KAZE](docs/screenshots/19-extensions-panel.png) | ![Panel Importar datos de KAZE](docs/screenshots/20-import-panel.png) |
+
+| Paleta de comandos | Aviso de pausa | Modo enfoque |
+| :---: | :---: | :---: |
+| ![Paleta de comandos de KAZE](docs/screenshots/21-command-palette.png) | ![Aviso de pausa de KAZE](docs/screenshots/22-break-reminder.png) | ![Modo enfoque de KAZE](docs/screenshots/24-focus-mode.png) |
 
 Más capturas en [`docs/screenshots/`](docs/screenshots/): respiro guiado, paisajes sonoros, notas, privacidad, rendimiento, atajos, overlay de direcciones y Acerca de.
 
@@ -57,7 +65,11 @@ KAZE (風, «viento» o «corriente de aire» en japonés) nace de una idea senc
 
 ### Navegación y pestañas
 - **Páginas web reales visibles**: el WebView2 de contenido vive en un contenedor Win32 propio situado por encima de la interfaz; la página cubre exactamente el área de contenido (y se desplaza con la barra lateral, la barra de búsqueda o la barra de marcadores).
-- Pestañas con nueva, cerrar, duplicar, reordenar (arrastrar), fijar, silenciar, reabrir última cerrada y cambiar con `Ctrl+Tab`.
+- Pestañas con nueva, cerrar, duplicar, reordenar (arrastrar, con línea de inserción), fijar, silenciar, reabrir última cerrada y cambiar con `Ctrl+Tab`.
+- **Arrastra URLs desde otra pestaña, navegador o app y suéltalas sobre la barra de pestañas**: se abren como pestaña(s) nueva(s) (`tab_new` / `tab_new_many`, hasta 24 enlaces; acepta `text/uri-list`, `text/plain`, `text/html` y `text/x-moz-url`).
+- **Animaciones de pestañas**: entrada de pestañas nuevas, pulso al activar y colapso suave al cerrar (ajuste «Animaciones de pestañas» + «Reducir movimiento»).
+- **Paleta de comandos y pestañas (`Ctrl+Shift+P`)**: salta a cualquier pestaña o ejecuta comandos de KAZE desde el teclado.
+- **30 micro-funciones** en un panel propio: Bienestar (pausa consciente programada, respiración guiada, paisajes sonoros, Head Cleanse, Binaural Beats, Light Mute, Noise Mute, Eye Support, Bonsái y viento, Modo enfoque), Pestañas (dormir, deshacer cierre, duplicar, fijar/silenciar, limpieza de duplicadas, animaciones, soltar enlaces, restaurar sesión, espacios de trabajo, paleta) y Privacidad (importar datos, bloqueo de anuncios/rastreadores, DNT+GPC, Solo HTTPS, limpiar al cerrar/ahora, privadas InPrivate, proxy propio, extensiones ligeras).
 - **RAM por pestaña al pasar el cursor + modo Sleep (función original de KAZE):** la tarjeta de la pestaña muestra la RAM real de su renderer en MB. «Dormir» apaga la vista WebView2 de esa pestaña (0 MB) sin cerrarla; al reanudar se restauran scroll, campos no sensibles, posición/estado del vídeo y la sesión. Las pestañas dormidas sobreviven al reinicio.
 - **Pestañas privadas** con el modo InPrivate de WebView2: no se guardan en la sesión ni en el historial.
 - **Popups de acceso reales**: `window.open` con tamaño (OAuth, «Entrar con Google», etc.) abre una ventana WebView2 que conserva `window.opener`; los enlaces `target="_blank"` abren pestaña de KAZE.
@@ -68,7 +80,7 @@ KAZE (風, «viento» o «corriente de aire» en japonés) nace de una idea senc
 - **Barra de marcadores opcional** bajo la barra de direcciones (Configuración → Apariencia).
 - **Espacios de trabajo** (workspaces): cada uno con sus propias pestañas.
 - Ventana sin borde con controles propios, arrastre, maximizar/restaurar, pantalla completa (`F11`) y tamaño adaptado a la pantalla; el fondo del bonsái cubre el 100 % de la ventana.
-- Atajos: `Ctrl+T`, `Ctrl+W`, `Ctrl+Shift+T`, `Ctrl+L`, `Ctrl+R`, `Ctrl+Shift+R`, `Alt+←/→`, `Ctrl+D`, `Ctrl+H`, `Ctrl+J`, `Ctrl+F`, `Ctrl+P`, `Ctrl+±/0`, `Ctrl+Tab`, `F11`, `Ctrl+,` y `Ctrl+Shift+N` (privada).
+- Atajos: `Ctrl+T`, `Ctrl+W`, `Ctrl+Shift+T`, `Ctrl+L`, `Ctrl+Shift+P` (paleta de comandos), `Ctrl+R`, `Ctrl+Shift+R`, `Alt+←/→`, `Ctrl+D`, `Ctrl+H`, `Ctrl+J`, `Ctrl+F`, `Ctrl+P`, `Ctrl+±/0`, `Ctrl+Tab`, `F11`, `Ctrl+,` y `Ctrl+Shift+N` (privada).
 - Buscar en la página (`Ctrl+F`, con la página visible justo debajo de la barra), zoom por pestaña, imprimir (`Ctrl+P`), captura de página (Snapshot → PNG en `Imágenes\KAZE`) y «Liberar memoria».
 - **Sesión y datos persistentes**: al cerrar se guardan las pestañas, la activa, las dormidas y sus estados; al abrir se restauran por defecto. El guardado de `kaze-data.json` es atómico y deja copia `.bak`.
 
@@ -80,6 +92,8 @@ KAZE (風, «viento» o «corriente de aire» en japonés) nace de una idea senc
 - **Notas**, **Tableros (Pinboards)** y **My Flow** locales.
 - **Accesos rápidos** editables en la portada.
 - Exportación e importación de todos los datos en JSON.
+- **Importar datos de otro navegador** (panel Importar datos): detecta Chrome, Chrome Beta, Edge, Brave, Vivaldi, Chromium, Yandex, Opera, Opera Air, Opera GX y Firefox e importa en solo lectura su historial, marcadores y extensiones locales; también descarga de Chrome Web Store las extensiones que solo tienen ID (en Chrome, Brave, Vivaldi, Chromium, Opera y Opera GX). Sin duplicados y sin tocar los datos de origen.
+- **Extensiones ligeras** (panel Extensiones): instala desde ID/URL de Chrome Web Store, URL `.crx`/`.zip`, archivo local o carpeta desempaquetada; ejecuta content scripts JS/CSS y el popup en un iframe aislado con `chrome.*` básico (`storage`, `runtime`, `i18n`, `tabs.create`/`tabs.query`). La compatibilidad real se indica por extensión: **no** se ejecutan service workers/background, `webRequest`/`declarativeNetRequest`, `nativeMessaging`, `alarms`, `notifications` ni páginas de opciones; las pestañas privadas nunca ejecutan extensiones. Ver [`docs/PARITY.md`](docs/PARITY.md).
 
 ### Air: calma integrada
 - **Air** como centro de pausas con accesos a respiro, sonidos, boosts y notas.
@@ -96,6 +110,10 @@ KAZE (風, «viento» o «corriente de aire» en japonés) nace de una idea senc
 ### Privacidad y red
 - **Bloqueador de anuncios y rastreadores en Rust** (`WebResourceRequested`), con listas propias de dominios publicitarios y de analítica, dominios extra configurables y **excepciones por sitio**.
 - Contador de recursos bloqueados por pestaña en la barra de direcciones y estadísticas globales.
+- **DNT y GPC activados por defecto**: `DNT: 1` y `Sec-GPC: 1` en todas las peticiones web (desactivables juntos).
+- **Solo HTTPS** (opcional): actualiza las navegaciones `http://` a `https://` y bloquea subrecursos `http://` (salvo hosts locales).
+- **Limpiar datos al cerrar** (caché, cookies y almacenamiento del perfil WebView2 vía `ClearBrowsingDataAll`) y **Borrar caché, cookies e historial ahora** con confirmación y fecha de última limpieza.
+- **Carga rápida** activada por defecto (argumentos WebView2 que desactivan red en segundo plano, actualización de componentes, informes de dominio y pings).
 - Proxy opcional (`HTTP/HTTPS/SOCKS`) mediante argumento `--proxy-server` de WebView2 (se aplica al reiniciar).
 - **Registro como navegador predeterminado**: el botón de Configuración → Privacidad registra KAZE en `HKCU` (StartMenuInternet, `URLAssociations` http/https) y abre Configuración de Windows para que el usuario confirme la elección.
 - Sin cuentas, sin nube de KAZE, sin publicidad de KAZE, sin telemetría.
@@ -106,11 +124,11 @@ KAZE (風, «viento» o «corriente de aire» en japonés) nace de una idea senc
 - Si no hay clave, el panel lo explica y ofrece acceso directo a la configuración. Sin clave no hace ninguna llamada.
 
 ### Configuración completa
-- **Apariencia:** tema Claro/Oscuro/Automático, 5 acentos (Kaze, Musgo, Glaciar, Sakura, Arena), intensidad del cristal, barra de marcadores opcional, ventisca, bonsái de fondo, animaciones, reducir movimiento y CSS propio en páginas.
+- **Apariencia:** tema Claro/Oscuro/Automático, 5 acentos (Kaze, Musgo, Glaciar, Sakura, Arena), intensidad del cristal, barra de marcadores opcional, **animaciones de pestañas**, ventisca, bonsái de fondo, animaciones, reducir movimiento y CSS propio en páginas.
 - **Inicio y búsqueda:** nombre del saludo, comportamiento al iniciar (inicio, restaurar sesión —por defecto— o página propia), página de inicio, motor de búsqueda y plantilla.
-- **Privacidad y datos:** bloqueo de anuncios/rastreadores, listas extra, excepciones, proxy, KAZE AI, exportar/importar, apps predeterminadas de Windows.
-- **Rendimiento:** consumo de memoria del proceso Rust, vistas WebView2 vivas, modo de memoria (Ultra ligero / **Equilibrado por defecto** / Completo), zoom por defecto, liberar memoria.
-- **Barra lateral:** herramientas visibles y espacios de trabajo.
+- **Privacidad y datos:** **DNT**, **GPC**, **Solo HTTPS**, **Limpiar datos al cerrar**, **Borrar caché, cookies e historial ahora**, bloqueo de anuncios/rastreadores, listas extra, excepciones, proxy, KAZE AI, exportar/importar, apps predeterminadas de Windows.
+- **Rendimiento:** consumo de memoria del proceso Rust, vistas WebView2 vivas, modo de memoria (Ultra ligero / **Equilibrado por defecto** / Completo), **Carga rápida de páginas**, zoom por defecto, liberar memoria.
+- **Barra lateral:** herramientas visibles (incluye Micro-funciones, Importar datos y Extensiones) y espacios de trabajo.
 - **Atajos:** lista completa.
 - **Acerca de:** versión, versión de WebView2, rutas de datos, licencia y créditos.
 
@@ -118,18 +136,19 @@ KAZE (風, «viento» o «corriente de aire» en japonés) nace de una idea senc
 
 KAZE está diseñado para gastar lo mínimo: el proceso Rust es pequeño, las páginas internas no crean ningún WebView2, las vistas externas se crean de forma perezosa, el bonsái se pausa cuando no se ve y las pestañas se pueden **dormir** para liberar su RAM. El modo de memoria por defecto es **Equilibrado** (hasta 2 vistas de contenido vivas); en Configuración → Rendimiento puedes elegir **Ultra ligero** (1 vista) o **Completo** (todas).
 
-**Medición real en este equipo (Windows, WebView2 159.0.4402.78, release 0.2.0):**
+**Medición real en este equipo (Windows, WebView2 159.0.4402.78, release 0.3.0, perfil aislado):**
 
 | Escenario | Procesos KAZE + WebView2 | Working set sumado | Memoria privada total | Proceso Rust `kaze.exe` |
 |---|---:|---:|---:|---|
-| Portada `kaze://start` (sin páginas externas) | 7 | 436.6 MB | **227.1 MB** | 19.4 MB WS / 3.7 MB privados |
-| Página real `https://example.com` | 8 | 444.9 MB | **209.0 MB** | 19.8 MB WS / 3.7 MB privados |
+| Portada `kaze://start` (sin páginas externas) | 7 | 436.5 MB | **228.4 MB** | 21.6 MB WS / 3.8 MB privados |
+| Página real `https://example.com` | 8 | 487.6 MB | **230.1 MB** | 22.2 MB WS / 3.9 MB privados |
 
-- **`KAZE.exe` release 0.2.0:** 3 886 592 bytes (3.71 MB), SHA-256 `9CC1DAD6A79C30A1700E6294CE8E4AE58519FF7C6BAEB8293E5CCE47CBDDB483`.
-- **Arranque → interfaz lista:** 3 444 ms en frío y 1 211 ms en caliente (traza `KAZE_DEBUG=1`, `research/logs-perf-0.2.0.txt`). La mayor parte es la creación del WebView2 de la interfaz por el runtime de Windows; el store y la ventana de KAZE tardan ~100 ms.
-- **RAM por pestaña + Sleep:** la tarjeta al pasar el cursor muestra la RAM real del renderer de esa pestaña. Dormir la pestaña activa de prueba la llevó de **65.5 MB a 0 MB**; al reanudarla volvió a **67.4 MB** y restauró scroll (700), campos y vídeo (5.20 s).
-- **Memoria privada del conjunto:** 227.1 MB en la portada y 209.0 MB con una página real, por debajo de 250 MB en las dos mediciones release.
-- **Working set sumado:** 436.6 MB / 444.9 MB. Supera 250 MB porque Windows contabiliza las páginas compartidas de WebView2 (GPU, browser, DLLs de Chromium) en cada proceso; el mínimo práctico lo marca el runtime de WebView2 que Windows ya trae instalado.
+- **`KAZE.exe` release 0.3.0:** 4 450 816 bytes (4.24 MB), SHA-256 `755E4EB0CADC4EB366B8C3FFE5A284F7C49034D556FD663985A62C277BD90D44`.
+- **Arranque → interfaz lista:** 4 638 ms en frío y 2 602 ms en caliente (traza `KAZE_DEBUG=1`, `research/logs-perf-0.3.0.txt`). La mayor parte es la creación del WebView2 de la interfaz por el runtime de Windows; el store y la ventana de KAZE tardan ~100 ms.
+- **Carga rápida:** `fast_loads` (activo por defecto) añade `--disable-background-networking`, `--disable-component-update`, `--disable-domain-reliability`, `--no-pings` y `--no-first-run` al motor; el bloqueo de anuncios/rastreadores y las cabeceras DNT/GPC se hacen en Rust.
+- **RAM por pestaña + Sleep:** la tarjeta al pasar el cursor muestra la RAM real del renderer de esa pestaña. Dormir la pestaña activa de prueba la llevó de **67.5 MB a 0 MB**; al reanudarla volvió a **66.9 MB** y restauró scroll (700), campos y vídeo (5.20 s).
+- **Memoria privada del conjunto:** 228.4 MB en la portada y 230.1 MB con una página real, por debajo de 250 MB en las dos mediciones release.
+- **Working set sumado:** 436.5 MB / 487.6 MB. Supera 250 MB porque Windows contabiliza las páginas compartidas de WebView2 (GPU, browser, DLLs de Chromium) en cada proceso; el mínimo práctico lo marca el runtime de WebView2 que Windows ya trae instalado.
 
 El detalle del método, el reparto de memoria por proceso y los límites están en [`docs/PERFORMANCE.md`](docs/PERFORMANCE.md).
 
@@ -189,6 +208,9 @@ powershell -ExecutionPolicy Bypass -File scripts\dev\run-release-suites.ps1
 
 # Prueba manual completa de usuario real (arranca y cierra KAZE, login, RAM, Sleep, reinicio…)
 node scripts\dev\manual-e2e.mjs dist\KAZE.exe research\manual-e2e-release.json
+
+# Suite 0.3.0 (micro-funciones, extensiones, importación, arrastrar URLs, privacidad, animaciones…)
+node scripts\dev\v03-check.mjs dist\KAZE.exe research\v03-check-result.json
 ```
 
 También puedes ejecutar las suites una a una con `--remote-debugging-port=9223`:
@@ -213,15 +235,19 @@ KAZE/
 ├─ src/
 │  ├─ main.rs        ventana tao, arranque WebView2, bucle de eventos, atajos
 │  ├─ engine.rs      carga de WebView2, creación de controladores, navegación
-│  ├─ app.rs         estado, pestañas, eventos, bloqueo, descargas, IPC
+│  ├─ app.rs         estado, pestañas, eventos, bloqueo, privacidad, extensiones, IPC
 │  ├─ state.rs       modelos + persistencia kaze-data.json
 │  ├─ url.rs         resolución de direcciones y búsqueda
 │  ├─ blocklist.rs   listas de anuncios/rastreadores y clasificación
+│  ├─ extensions.rs  extensiones ligeras: CRX/ZIP/carpeta, content scripts, popup + chrome.* básico
+│  ├─ import.rs      importar historial, marcadores y extensiones de otros navegadores
+│  ├─ sqlite.rs      lectura de winsqlite3.dll (SQLite del sistema)
+│  ├─ micro.rs       catálogo de las 30 micro-funciones
 │  └─ ai.rs          puente WinHTTP compatible con OpenAI
 ├─ ui/                interfaz completa (HTML, CSS y JS propia)
 │  ├─ index.html
-│  ├─ 00-base.css … 70-responsive.css (incluye 15-tab-hover.css y 16-bookmarks-bar.css)
-│  ├─ 01-icons.js … 09-boot.js (incluye 08b-tab-hover.js: RAM por pestaña + Sleep)
+│  ├─ 00-base.css … 70-responsive.css (incluye 15-tab-hover.css, 16-bookmarks-bar.css y 55-v03.css)
+│  ├─ 01-icons.js … 09-boot.js (incluye 08b-tab-hover.js y 08c-v03.js)
 │  ├─ 03-bonsai.js   bonsái pixel art animado
 │  └─ 04-audio.js    audio Web Audio sintetizado
 ├─ assets/

@@ -580,12 +580,12 @@ try {
   await U.typeAddress('navegador kaze rust');
   const googleLoaded = () => U.waitFor(`Kaze.state.tabs.some(t => t.id === Kaze.state.active_tab && t.url.indexOf('google.com/search') !== -1 && !t.loading && !t.error)`, 45000);
   let googleOk = await googleLoaded();
-  let googleBody = googleOk ? await waitTargetText(port, 'google.com/search', /[\s\S]{20,}/, 18000) : '';
+  let googleBody = googleOk ? await waitTargetText(port, 'google.com/search', /[\s\S]{20,}/, 30000) : '';
   if (!googleOk || !googleBody) {
     await sleep(900);
     await U.ev(`Kaze.send('nav', { action: 'reload' }); 1`);
     googleOk = await googleLoaded();
-    googleBody = googleOk ? await waitTargetText(port, 'google.com/search', /[\s\S]{20,}/, 18000) : '';
+    googleBody = googleOk ? await waitTargetText(port, 'google.com/search', /[\s\S]{20,}/, 30000) : '';
   }
   const googleTab = await U.active();
   const googleTitle = googleTab?.title || '';
@@ -595,16 +595,22 @@ try {
   await U.typeAddress('youtube.com');
   const ytLoaded = () => U.waitFor(`Kaze.state.tabs.some(t => t.id === Kaze.state.active_tab && t.url.indexOf('youtube.com') !== -1 && !t.loading && !t.error && /YouTube/i.test(t.title))`, 35000);
   let ytOk = await ytLoaded();
-  let ytBody = ytOk ? await waitTargetText(port, 'youtube.com', /YouTube|Buscar|Iniciar sesión|Explorar|Aceptar|Rechazar|Antes de ir/i, 18000) : '';
+  // YouTube redirige a ?themeRefresh=1 y su interfaz tarda ~15-20 s en pintar el primer texto en este equipo
+  // (medido igual en 0.2.0 y 0.3.0); damos margen suficiente antes de reintentar. El texto visible de la
+  // portada sin sesión cambia con el idioma (p. ej. «DO / Omitir navegación / Acceder / Busca algo para
+  // comenzar / Comienza a mirar videos…»), así que aceptamos cualquiera de sus rótulos reales.
+  const YT_TEXT = /YouTube|Buscar|Busca algo|Acceder|Iniciar sesión|Explorar|Aceptar|Rechazar|Antes de ir|Omitir navegación|Comienza a mirar/i;
+  let ytBody = ytOk ? await waitTargetText(port, 'youtube.com', YT_TEXT, 45000) : '';
   if (!ytOk || !ytBody) {
     // La red puede abortar la primera conexión (error 9): como haría un usuario, recargamos una vez.
     await sleep(900);
     await U.ev(`Kaze.send('nav', { action: 'reload' }); 1`);
     ytOk = await ytLoaded();
-    ytBody = ytOk ? await waitTargetText(port, 'youtube.com', /YouTube|Buscar|Iniciar sesión|Explorar|Aceptar|Rechazar|Antes de ir/i, 18000) : '';
+    ytBody = ytOk ? await waitTargetText(port, 'youtube.com', YT_TEXT, 45000) : '';
   }
   const ytTab = await U.active();
-  check('YouTube: la página real carga y se renderiza', ytOk && !!ytBody, `${ytTab?.url || ''} · ${ytTab?.title || ''} · error=${ytTab?.error || 'ninguno'} · texto=${String(ytBody).length}`);
+  const ytDiag = ytOk ? await evalTarget(port, 'youtube.com', `JSON.stringify({ href: location.href, ready: document.readyState, inner: ((document.body && document.body.innerText) || '').length, text: ((document.body && document.body.textContent) || '').length, vis: document.visibilityState })`).catch((e) => 'ERR ' + e.message) : '';
+  check('YouTube: la página real carga y se renderiza', ytOk && !!ytBody, `${ytTab?.url || ''} · ${ytTab?.title || ''} · error=${ytTab?.error || 'ninguno'} · texto=${String(ytBody).length} · ${ytDiag}`);
 
   // ---------------------------------------------------------------- cierre
   const exceptions2 = exceptions(second.c.events).filter((x) => !/favicon/i.test(x));

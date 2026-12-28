@@ -1,0 +1,25 @@
+PASS · nota creada desde el panel · Idea de prueba
+PASS · navegar example.com desde la barra de direcciones · {"url":"https://example.com/","title":"Example Domain","internal":false,"loading":false,"error":null}
+PASS · título real de la página · Example Domain
+PASS · marcador añadido con la estrella · ["https://example.com/"]
+PASS · estrella activa en la barra
+PASS · historial registra la visita · ["https://example.com/"]
+PASS · buscar en la página (Find) · Encontrado
+PASS · zoom +10% · 1.1
+PASS · captura de pantalla de la página (Snapshot) · {"path":"C:\\Users\\DAMSRIS NIBAL\\Pictures\\KAZE\\kaze-snapshot-1798497599627.png"}
+PASS · respuesta IPC tras snapshot (no se bloquea el hilo)
+PASS · Light Mute activa y responde
+PASS · Noise Mute activa y responde
+PASS · nueva pestaña interna activa · {"id":2,"url":"kaze://start"}
+PASS · fijar pestaña
+PASS · cambiar a la primera pestaña
+PASS · cerrar pestaña
+PASS · pestaña privada creada
+PASS · navegación en pestaña privada · {"url":"https://example.com/","private":true,"loading":false}
+PASS · añadir acceso rápido · 7
+PASS · quitar acceso rápido
+PASS · ajuste greeting_name se aplica · Buenas tardes, Nibal.
+PASS · exportar datos · C:\Users\DAMSRIS NIBAL\Downloads\kaze-backup-1798497611792.json
+PASS · filtro de anuncios/rastreadores bloquea peticiones · {"blocked":3,"stats":{"blocked_ads":2,"blocked_trackers":1,"boosts_used":0,"pages_visited":2},"url":"file:///C:/Users/DAMSRIS%20NIBAL/Downloads/KAZE/research/adblock-test.html","error":null}
+EXCEPTIONS: []
+SUMMARY: 23/23 passed

@@ -87,6 +87,23 @@ echo %ERRORLEVEL%
 | F1 | Abre Air → Boosts → Eye Support, mueve Brillo/Contraste y elige «Blanco y negro». | La página activa cambia al instante y el ajuste se guarda. «Restablecer vista» lo deja normal. |
 | F2 | Prueba Light Mute, Noise Mute, respiración y un paisaje sonoro. | Luz atenuada, audio silenciado, orbe de respiración animado y sonido sintetizado funcionando. |
 
+### G. Novedades 0.3.0
+| # | Paso | Resultado esperado |
+|---|---|---|
+| G1 | Arrastra un enlace desde otra pestaña, otro navegador o una app y suéltalo sobre la barra de pestañas. | La barra se resalta con «Suelta aquí para abrir como pestaña nueva» y al soltar se abre una pestaña nueva con esa URL. Si sueltas varias URLs a la vez se abre una pestaña por enlace. |
+| G2 | Arrastra una pestaña para reordenarla. | Aparece una línea de inserción y la pestaña queda en la nueva posición. |
+| G3 | Abre el panel Micro-funciones desde el riel. | Se ven **30 tarjetas** (10 Bienestar, 10 Pestañas, 10 Privacidad) y el contador «30 / 30 implementadas». Los filtros de categoría dejan 10 cada uno. |
+| G4 | Activa «Pausa consciente programada», cambia el intervalo y pulsa «Silenciar todo» o «Light Mute». | El aviso flotante aparece con «Respirar» / «Luego»; Light Mute atenúa la página y se quita al pulsar de nuevo; los interruptores siguen activos tras reiniciar. |
+| G5 | Activa «Modo enfoque». | Desaparecen el riel y la barra de marcadores, el audio se silencia y aparece «Salir de enfoque» en la barra superior; al pulsarlo se restaura todo. |
+| G6 | Abre Extensiones, pega la ruta de una carpeta desempaquetada con `manifest.json` (o un `.zip`/`.crx`, o un ID/URL de Chrome Web Store) y pulsa Instalar. | La extensión aparece con su nombre, versión, número de content scripts, popup sí/no, permisos y nota de compatibilidad real. La página local donde coincida `matches` recibe su JS y CSS; «Abrir popup» muestra el popup en un diálogo aislado. |
+| G7 | En Extensiones desactiva la extensión y recarga una página que coincida. | Deja de inyectarse su JS/CSS. Al volver a activarla se inyecta de nuevo en páginas nuevas. El botón «Quitar» pide confirmación y la elimina. |
+| G8 | Abre Importar datos. | Se listan los perfiles detectados de Chrome/Edge/Brave/Opera/Vivaldi/Firefox con su ruta, historial, marcadores y extensiones. Al importar aparecen los marcadores, el historial y las extensiones locales en KAZE; reimportar no duplica nada. |
+| G9 | Pulsa `Ctrl+Shift+P`, escribe el nombre de una pestaña o un comando y pulsa `Enter`. | La paleta filtra al instante, ejecuta el comando o activa la pestaña y se cierra; `Escape` la cierra. |
+| G10 | Abre una pestaña nueva, cambia entre pestañas y cierra una pestaña. | La pestaña nueva entra con animación, la activa late suavemente y la cerrada se pliega antes de desaparecer. En Configuración → Apariencia, desactiva «Animaciones de pestañas» y repite: todo cambia sin animación. |
+| G11 | Configuración → Privacidad: comprueba DNT, GPC y Solo HTTPS; pulsa «Borrar datos ahora» y confirma. | Las cabeceras `DNT: 1` y `Sec-GPC: 1` llegan al servidor; «Solo HTTPS» sube `http://example.com` a `https://example.com` sin bloquear localhost; tras borrar, historial y descargas quedan vacíos, se conservan marcadores y extensiones y se muestra la última limpieza. |
+
+La versión automatizada de esta sección es `scripts/dev/v03-check.mjs` (ver [`docs/TESTING.md`](TESTING.md)).
+
 ---
 
 ## 3. Qué comprueba exactamente `manual-e2e.mjs`
@@ -112,15 +129,19 @@ El script imprime una línea `PASS`/`FAIL` por comprobación y genera `manual-e2
 
 ### Evidencia de la última ejecución release
 
-Ejecutada por un subagente independiente el 28/12/2026 sobre `dist/KAZE.exe` (release 0.2.0, 3 886 592 bytes,
-SHA-256 `9CC1DAD6A79C30A1700E6294CE8E4AE58519FF7C6BAEB8293E5CCE47CBDDB483`), sin modificar el código:
+Ejecutada el 28/12/2026 sobre `dist/KAZE.exe` (release 0.3.0, 4 450 816 bytes,
+SHA-256 `755E4EB0CADC4EB366B8C3FFE5A284F7C49034D556FD663985A62C277BD90D44`):
 
 ```
 EXIT=0
 RESUMEN: 49/49 comprobaciones superadas
-MÉTRICAS: {"startup_ms":4131,"local_page_ms":1618,"wake_ms":3157,"restart_ms":3250}
+MÉTRICAS: {"startup_ms":6411,"local_page_ms":2775,"wake_ms":3207,"restart_ms":3824}
 ```
 
-- Salida literal completa (49 líneas `PASS`, 0 `FAIL`): `research/logs-manual-release.txt`
-- Resultado estructurado (`passed: 49`, `total: 49`): `research/manual-e2e-release.json`
+- Salida literal completa (49 líneas `PASS`, 0 `FAIL`): `research/logs-manual-release-0.3.0.txt`
+- Resultado estructurado (`passed: 49`, `total: 49`): `research/manual-e2e-release-0.3.0.json`
 - La salida completa también está en `docs/TESTING.md`.
+
+### Prueba específica de 0.3.0
+
+Las novedades de 0.3.0 (30 micro-funciones, extensiones ligeras, importación desde otros navegadores, arrastrar URLs a la barra de pestañas, paleta de comandos, animaciones de pestañas, DNT/GPC, Solo HTTPS, borrar datos y persistencia tras reiniciar) están cubiertas además por `scripts/dev/v03-check.mjs` (**116/116** en release 0.3.0; ver [`docs/TESTING.md`](TESTING.md)).

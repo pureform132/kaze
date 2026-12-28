@@ -114,6 +114,19 @@
         Kaze.state.stats = msg.stats || {};
         if (Kaze.ui.sidebar === 'air') Kaze.renderPanel();
         break;
+      case 'extensions':
+        Kaze.state.extensions = msg.extensions || [];
+        if (Kaze.ui.sidebar === 'extensions') Kaze.renderPanel();
+        break;
+      case 'imports':
+        Kaze.state.imports = msg.imports || [];
+        if (Kaze.ui.sidebar === 'import') Kaze.renderPanel();
+        break;
+      case 'micro_functions':
+        Kaze.state.micro_functions = msg.micro_functions || Kaze.state.micro_functions;
+        if (Kaze.ui.sidebar === 'micro') Kaze.renderPanel();
+        if (Kaze.ui.paletteOpen && Kaze.renderCommandPalette) Kaze.renderCommandPalette();
+        break;
       case 'toast':
         Kaze.toast(msg.message || '', msg.kind || 'info');
         break;
@@ -154,14 +167,14 @@
     const tabs = document.getElementById('tabs');
     tabs.addEventListener('click', (e) => {
       const close = e.target.closest('[data-tab-close]');
-      if (close) { e.stopPropagation(); Kaze.send('tab_close', { id: Number(close.getAttribute('data-tab-close')) }); return; }
+      if (close) { e.stopPropagation(); Kaze.closeTabAnimated(Number(close.getAttribute('data-tab-close'))); return; }
       const tab = e.target.closest('.tab');
       if (tab) Kaze.send('tab_activate', { id: Number(tab.getAttribute('data-tab-id')) });
     });
     tabs.addEventListener('auxclick', (e) => {
       if (e.button !== 1) return;
       const tab = e.target.closest('.tab');
-      if (tab) { e.preventDefault(); Kaze.send('tab_close', { id: Number(tab.getAttribute('data-tab-id')) }); }
+      if (tab) { e.preventDefault(); Kaze.closeTabAnimated(Number(tab.getAttribute('data-tab-id'))); }
     });
     tabs.addEventListener('wheel', (e) => {
       if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
@@ -169,25 +182,8 @@
         e.preventDefault();
       }
     }, { passive: false });
-    let draggingId = null;
-    tabs.addEventListener('dragstart', (e) => {
-      const tab = e.target.closest('.tab');
-      if (!tab) return;
-      draggingId = Number(tab.getAttribute('data-tab-id'));
-      tab.classList.add('dragging');
-      try { e.dataTransfer.setData('text/plain', String(draggingId)); e.dataTransfer.effectAllowed = 'move'; } catch (err) {}
-    });
-    tabs.addEventListener('dragend', (e) => { const tab = e.target.closest('.tab'); if (tab) tab.classList.remove('dragging'); draggingId = null; });
-    tabs.addEventListener('dragover', (e) => { if (draggingId != null) e.preventDefault(); });
-    tabs.addEventListener('drop', (e) => {
-      e.preventDefault();
-      const target = e.target.closest('.tab');
-      if (!target || draggingId == null) return;
-      const targetId = Number(target.getAttribute('data-tab-id'));
-      if (targetId === draggingId) return;
-      const to = Kaze.state.tabs.findIndex((t) => t.id === targetId);
-      if (to >= 0) Kaze.send('tab_reorder', { id: draggingId, to: to });
-    });
+    // Reordenar pestañas y soltar enlaces externos sobre la barra superior.
+    if (Kaze.bindTabStripDnD) Kaze.bindTabStripDnD(tabs);
 
     // Navegación
     document.getElementById('btn-back').addEventListener('click', () => Kaze.navAction('back'));

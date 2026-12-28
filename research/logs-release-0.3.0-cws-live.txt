@@ -1,0 +1,29 @@
+EXE dist\KAZE.exe
+STORE_ID fihnjjcciajhdojfnbdddfaoknhalnja version 0.3.0
+install_ms 956
+install_result {"ok":true,"data":{"action_title":"I don't care about cookies","compatibility_note":"Parcial: Usa background/service worker: KAZE no ejecuta procesos en segundo plano; Reglas de red (webRequest/declarativeNetRequest) no se aplican","compatible":true,"content_blocks":0,"description":"","enabled":true,"has_popup":true,"icon_color":"moss","icon_letter":"I","id":"fihnjjcciajhdojfnbdddfaoknhalnja","installed_at":1798497572887,"manifest_version":3,"name":"I don't care about cookies","permissions":["tabs","storage","notifications","webRequest","webNavigation","declarativeNetRequest","scripting","alarms"],"source":"store","source_detail":"Chrome Web Store · fihnjjcciajhdojfnbdddfaoknhalnja","version":"3.7.1"}}
+extensions [
+  {
+    id: 'fihnjjcciajhdojfnbdddfaoknhalnja',
+    name: "I don't care about cookies",
+    version: '3.7.1',
+    source: 'store',
+    compatible: true,
+    note: 'Parcial: Usa background/service worker: KAZE no ejecuta procesos en segundo plano; Reglas de red (webRequest/declarativeNetRequest) no se aplican',
+    blocks: 0,
+    popup: true,
+    perms: [
+      'tabs',
+      'storage',
+      'notifications',
+      'webRequest',
+      'webNavigation',
+      'declarativeNetRequest',
+      'scripting',
+      'alarms'
+    ]
+  }
+]
+popup_open true
+popup_modal { title: "I don't care about cookies", frame: true }
+exceptions []

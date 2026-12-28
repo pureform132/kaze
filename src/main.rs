@@ -4,11 +4,15 @@ mod ai;
 mod app;
 mod blocklist;
 mod engine;
+mod extensions;
+mod import;
+mod micro;
+mod sqlite;
 mod state;
 mod url;
 
 use app::App;
-use state::ProfileStore;
+use state::{InstalledExtension, ProfileStore};
 use std::cell::RefCell;
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -24,6 +28,12 @@ pub enum AppEvent {
     SyncActiveTab,
     RefreshDownload(u64),
     FinishSleep { tab_id: u64, reply_to: Option<u64>, capture: Option<serde_json::Value> },
+    /// Navegación diferida solicitada desde un callback (p. ej. actualización a HTTPS).
+    NavigateUrl { tab_id: u64, url: String },
+    /// Resultado de instalar una extensión en segundo plano (importación o descarga).
+    ExtensionInstalled { origin: String, result: std::result::Result<InstalledExtension, String> },
+    /// El borrado de datos al cerrar terminó (o agotó su tiempo): salir ya.
+    ForceQuit,
 }
 
 const INDEX_HTML: &str = include_str!("../ui/index.html");
@@ -59,6 +69,15 @@ fn extra_browser_args(settings: &state::Settings) -> String {
     }
     // Keep the app responsive and avoid unnecessary background work.
     args.push("--disable-background-mode".into());
+    if settings.fast_loads {
+        // Carga rápida: menos trabajo de red en segundo plano y arranque más limpio.
+        // No desactiva SmartScreen, caché HTTP ni compresión: la seguridad y la caché siguen intactas.
+        args.push("--disable-background-networking".into());
+        args.push("--disable-component-update".into());
+        args.push("--disable-domain-reliability".into());
+        args.push("--no-pings".into());
+        args.push("--no-first-run".into());
+    }
     args.join(" ")
 }
 
@@ -81,7 +100,7 @@ pub fn shortcut_name(vk: u32) -> Option<&'static str> {
             0x48 => return Some("history"),
             0x4A => return Some("downloads"),
             0x46 => return Some("find"),
-            0x50 => return Some("print"),
+            0x50 => return Some(if shift { "command_palette" } else { "print" }),
             0xBB | 0x6B => return Some("zoom_in"),
             0xBD | 0x6D => return Some("zoom_out"),
             0x30 => return Some("zoom_reset"),
@@ -216,9 +235,11 @@ fn main() {
 
     app::debug_log("perf: chrome webview ready");
     let webview_version = engine::webview_version(&env);
-    let open_url = std::env::args()
+    // Acepta una o varias URLs en la línea de comandos (también desde el menú "Abrir con").
+    let open_urls: Vec<String> = std::env::args()
         .skip(1)
-        .find(|a| !a.starts_with('-') && !a.is_empty());
+        .filter(|a| !a.starts_with('-') && !a.trim().is_empty())
+        .collect();
 
     let application = Rc::new(RefCell::new(App::new(
         hwnd,
@@ -228,7 +249,7 @@ fn main() {
         proxy,
         store,
         webview_version,
-        open_url,
+        open_urls,
     )));
 
     // If the first tab is an external URL (CLI argument, homepage or restored session),
@@ -303,6 +324,45 @@ fn main() {
                 event: WindowEvent::CloseRequested,
                 ..
             } => {
+                app::debug_log("window close requested");
+                // «Limpiar datos al cerrar»: borra caché, cookies y almacenamiento del perfil
+                // WebView2 antes de terminar. Si el borrado no responde en 5 s, se sale igual.
+                let need_clear = {
+                    let mut a = application.borrow_mut();
+                    let need = a.store.data.settings.clear_on_exit && !a.clear_started;
+                    if need {
+                        a.clear_started = true;
+                    }
+                    need
+                };
+                if need_clear {
+                    use windows::core::Interface;
+                    let (webview, proxy, window) = {
+                        let a = application.borrow();
+                        (a.chrome.webview.clone(), a.proxy.clone(), a.window.clone())
+                    };
+                    let _ = window.set_visible(false);
+                    let started = (|| -> windows::core::Result<()> {
+                        let w13 = webview.cast::<webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2_13>()?;
+                        let profile = unsafe { w13.Profile()? };
+                        let p2 = profile.cast::<webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2Profile2>()?;
+                        let proxy_done = proxy.clone();
+                        let handler = webview2_com::ClearBrowsingDataCompletedHandler::create(Box::new(move |_res| {
+                            let _ = proxy_done.send_event(AppEvent::ForceQuit);
+                            Ok(())
+                        }));
+                        unsafe { p2.ClearBrowsingDataAll(&handler) }
+                    })();
+                    if started.is_err() {
+                        let _ = proxy.send_event(AppEvent::ForceQuit);
+                    } else {
+                        std::thread::spawn(move || {
+                            std::thread::sleep(std::time::Duration::from_millis(5000));
+                            let _ = proxy.send_event(AppEvent::ForceQuit);
+                        });
+                    }
+                    return;
+                }
                 {
                     let mut a = application.borrow_mut();
                     a.save_session();
@@ -336,6 +396,30 @@ fn main() {
                     }
                     AppEvent::RefreshDownload(id) => app::refresh_download(&app, id),
                     AppEvent::FinishSleep { tab_id, reply_to, capture } => app::finish_sleep(&app, tab_id, reply_to, capture),
+                    AppEvent::NavigateUrl { tab_id, url } => {
+                        if let Err(err) = app::navigate_tab_deferred(&app, tab_id, &url) {
+                            eprintln!("KAZE navigate_url: {err}");
+                        }
+                    }
+                    AppEvent::ExtensionInstalled { origin, result } => app::finish_extension_install(&app, &origin, result),
+                    AppEvent::ForceQuit => {
+                        {
+                            let mut a = app.borrow_mut();
+                            if !a.saved_on_quit {
+                                a.saved_on_quit = true;
+                                if !a.store.data.settings.clear_on_exit {
+                                    a.save_session();
+                                }
+                            }
+                            for (_, view) in a.views.drain() {
+                                unsafe {
+                                    let _ = view.controller.SetIsVisible(false);
+                                    let _ = view.controller.Close();
+                                }
+                            }
+                        }
+                        *control_flow = ControlFlow::Exit;
+                    }
                 }
             }
             Event::LoopDestroyed => {

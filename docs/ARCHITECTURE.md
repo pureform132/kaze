@@ -46,13 +46,17 @@ La compilación de referencia se hizo con Rust 1.101 (`x86_64-pc-windows-gnu` + 
 
 | Archivo | Responsabilidad |
 |---|---|
-| `main.rs` | Punto de entrada. Inicializa COM (STA), crea la ventana `tao` sin borde con sombra nativa y tamaño 94% × 88% de la pantalla (centrada), crea el entorno WebView2 y el WebView de la interfaz, registra `WebMessageReceived` y ejecuta el bucle de eventos (`AppEvent::NewTab`, `AppEvent::Shortcut`, `AppEvent::SyncActiveTab`). Define los atajos globales (`shortcut_name`) y el tamaño de 10×80 píxeles lógicos mínimo 960×620. |
+| `main.rs` | Punto de entrada. Inicializa COM (STA), crea la ventana `tao` sin borde con sombra nativa y tamaño 94% × 88% de la pantalla (centrada), crea el entorno WebView2 y el WebView de la interfaz, registra `WebMessageReceived` y ejecuta el bucle de eventos (`AppEvent::NewTab`, `AppEvent::Shortcut`, `AppEvent::SyncActiveTab`, `AppEvent::NavigateUrl`, `AppEvent::ExtensionInstalled`, `AppEvent::ForceQuit`). Define los atajos globales (`shortcut_name`) y los argumentos extra de WebView2 (`extra_browser_args`: proxy y carga rápida). Tamaño mínimo 960×620. |
 | `engine.rs` | Carga el entorno WebView2 con el cargador embebido, crea controladores WebView2 (normal o InPrivate vía `ICoreWebView2Environment10::CreateCoreWebView2ControllerWithOptions`), navega (`Navigate`, `NavigateToString`), ejecuta scripts y envía JSON a la UI (`PostWebMessageAsJson`). Expone la versión del runtime y la versión de KAZE. |
-| `state.rs` | Modelos serializables (`Settings`, `Bookmark`, `HistoryEntry`, `DownloadEntry`, `Note`, `PinItem`, `FlowItem`, `SpeedDial`, `Stats`, `ResumeState`, `SessionTab`, `PersistedData`), valores por defecto y `ProfileStore` que lee/escribe `%APPDATA%\KAZE\kaze-data.json` de forma atómica (`.tmp` → rename, copia `.bak`, carga de respaldo si el principal está corrupto). Incluye pruebas unitarias de valores por defecto e IDs. |
+| `state.rs` | Modelos serializables (`Settings`, `Bookmark`, `HistoryEntry`, `DownloadEntry`, `Note`, `PinItem`, `FlowItem`, `SpeedDial`, `Stats`, `ResumeState`, `SessionTab`, `InstalledExtension`, `ContentScript`, `ImportRecord`, `PersistedData`), valores por defecto y `ProfileStore` que lee/escribe `%APPDATA%\KAZE\kaze-data.json` de forma atómica (`.tmp` → rename, copia `.bak`, carga de respaldo si el principal está corrupto). Incluye pruebas unitarias de valores por defecto e IDs. |
 | `url.rs` | Resolución de lo escrito en la barra de direcciones (`resolve_input`): URLs con esquema, dominios, `localhost`, rutas de Windows, rutas internas `kaze://*` y búsqueda web con motor configurable (`search_template`, `encode_query`). Pruebas unitarias de todos los casos. |
 | `blocklist.rs` | Listas propias de dominios publicitarios (`AD_DOMAINS`) y de rastreo (`TRACKER_DOMAINS`), coincidencia por sufijo de etiqueta (`matches_domain`), parseo de dominios extra y clasificación (`classify`). Pruebas unitarias incluidas. |
 | `ai.rs` | Opcional: llamada HTTPS a un endpoint compatible con OpenAI (`/chat/completions`) mediante WinHTTP por FFI, sin dependencias HTTP/TLS. Usa la clave del usuario guardada localmente. Pruebas del parser de URL. |
-| `app.rs` | Núcleo: estado de la aplicación (`content_hwnd`, pestañas, vistas, `sleep_pending`), creación perezosa de vistas, límite de vistas según el modo de memoria, contenedor de contenido y z-order, todos los manejadores de eventos del WebView2 de contenido, medición de RAM por pestaña (procesos WebView2 + `GetProcessMemoryInfo`), Sleep/Reanudar con captura y restauración de estado, registro del navegador en `HKCU` y el despachador de comandos IPC (`dispatch`). |
+| `extensions.rs` | Extensiones ligeras estilo Chrome/Edge sin la API de extensiones de WebView2: `install_from_value` (ID/URL de Chrome Web Store, URL `.crx`/`.zip`, `.crx`/`.zip` local, carpeta desempaquetada), parseo CRX2/CRX3/ZIP (`zip` crate), lectura de `manifest.json` v2/v3 y `_locales`, materialización del popup (`materialize_popup`), puente `chrome.*` (`popup_shim`) y generación del paquete de content scripts (`build_content_bundle`). Pruebas unitarias de IDs, popup y manifiestos. |
+| `import.rs` | Detección de perfiles de Chrome, Chrome Beta, Edge, Brave, Vivaldi, Chromium, Yandex, Opera, Opera Air, Opera GX y Firefox; lectura de historial (`History`/`places.sqlite`), marcadores (`Bookmarks`/`moz_bookmarks`) y extensiones (`Extensions/`, `extensions.json`); fusión sin duplicados en `PersistedData`. Pruebas unitarias de fechas, marcadores y deduplicación. |
+| `sqlite.rs` | Envoltorio mínimo y de solo lectura de `winsqlite3.dll` (SQLite del sistema) cargado dinámicamente, para leer bases de otros navegadores sin dependencias externas. |
+| `micro.rs` | Catálogo de las **30 micro-funciones** (`CATALOG`), serialización para la interfaz (`catalog_json`), mapeo a campos de `Settings` (`setting_key`, `enabled`, `apply_toggle`). Pruebas unitarias del catálogo y de los interruptores. |
+| `app.rs` | Núcleo: estado de la aplicación (`content_hwnd`, pestañas, vistas, `sleep_pending`, `ext_scripts`), creación perezosa de vistas, límite de vistas según el modo de memoria, contenedor de contenido y z-order, todos los manejadores de eventos del WebView2 de contenido, medición de RAM por pestaña (procesos WebView2 + `GetProcessMemoryInfo`), Sleep/Reanudar con captura y restauración de estado, cabeceras DNT/GPC y Solo HTTPS en `WebResourceRequested`, runtime de extensiones (`refresh_extension_runtime`, `add_extension_script`), registro del navegador en `HKCU` y el despachador de comandos IPC (`dispatch`). |
 
 ### 2.1 Modelo de pestañas
 
@@ -101,11 +105,15 @@ Esta separación evita interbloqueos por reentrada y hace que la interfaz nunca 
 
 - **Ventana y diseño**: `ready`, `window` (`minimize`, `maximize`, `drag`, `fullscreen`, `close`, `window_state`), `layout`, `content_visible`.
 - **Navegación**: `navigate`, `nav` (`back`, `forward`, `reload`, `hard_reload`, `stop`, `home`, `devtools`, `print`), `find`, `zoom`, `snapshot`.
-- **Pestañas**: `tab_new`, `tab_close`, `tab_activate`, `tab_duplicate`, `tab_toggle_pin`, `tab_toggle_mute`, `tab_reorder`, `tab_reopen`, `tab_sleep`, `tab_wake`, `tab_memory`, `new_window`.
+- **Pestañas**: `tab_new`, `tab_new_many` (hasta 24 URLs, `private`, `activate`, `workspace`), `tab_close`, `tab_close_others`, `tab_close_right`, `tab_close_duplicates`, `tab_activate`, `tab_duplicate`, `tab_toggle_pin`, `tab_toggle_mute`, `tab_reorder`, `tab_reopen`, `tab_sleep`, `tab_wake`, `tab_memory`, `new_window`.
 - **Biblioteca**: `bookmark_toggle`, `bookmark_remove`, `history_remove`, `history_clear`, `downloads_clear`, `download_action` (`pause`/`resume`/`cancel`), `note_add`, `note_update`, `note_delete`, `pin_add`, `pin_delete`, `flow_add`, `flow_delete`, `flow_clear`, `dial_add`, `dial_remove`, `dial_reset`.
 - **Espacios y ajustes**: `workspace_add`, `workspace_set`, `workspace_remove`, `setting_set`, `settings_reset`, `data_export`, `data_import_text`.
+- **Micro-funciones**: `micro_list` (catálogo con estado), `micro_set` (`{id, enabled}`; aplica y guarda el interruptor).
+- **Extensiones**: `extensions_list`, `extension_install` (`{input}`; diferido, responde con la extensión pública), `extension_toggle` (`{id, enabled}`), `extension_remove` (`{id}`), `extension_popup` (`{id}` → `{id, name, title, html}`).
+- **Importación**: `import_scan` → `{browsers, sqlite, count}`, `import_run` (`{profile, history, bookmarks, extensions}`) → `{record, queued}`.
+- **Privacidad**: `clear_browsing_data` (diferido; `ClearBrowsingDataAll` + historial/descargas/estadísticas → `{cleared:true, at}`).
 - **Air / sistema**: `light_mute`, `noise_mute`, `pause_media`, `air_used`, `memory`, `trim_memory`, `ai_ask`, `open_external`, `open_folder`, `set_default_browser` (registra KAZE en `HKCU` y abre Configuración de Windows).
-- **Eventos Rust → UI**: `bootstrap`, `tabs`, `history`, `bookmarks`, `downloads`, `notes`, `pins`, `flow`, `speed_dials`, `workspaces`, `settings`, `stats`, `reply`, `toast`, `shortcut`, `settings_reset`.
+- **Eventos Rust → UI**: `bootstrap`, `tabs`, `history`, `bookmarks`, `downloads`, `notes`, `pins`, `flow`, `speed_dials`, `workspaces`, `settings`, `stats`, `extensions`, `imports`, `micro_functions`, `reply`, `toast`, `shortcut`, `settings_reset`.
 
 ## 4. Interfaz (`ui/`)
 
@@ -120,18 +128,20 @@ Esta separación evita interbloqueos por reentrada y hace que la interfaz nunca 
 | `30-start.css` | Portada, buscador central, accesos rápidos, tarjeta de página externa, páginas internas y métricas. |
 | `40-air.css` | Respiración, paisajes sonoros, boosts y Head Cleanse. |
 | `50-library-settings.css` | Ajustes, estadísticas, Acerca de y KAZE AI. |
+| `55-v03.css` | Estilos de 0.3.0: animaciones de pestañas (`tab-enter`, `just-activated`, `closing`), zona de soltar enlaces, tarjetas de micro-funciones, extensiones, popup aislado, importación, paleta de comandos, aviso de pausa y modo enfoque. |
 | `60-overlays.css` | Overlay de direcciones, modales, toasts y menú. |
 | `70-responsive.css` | Ajustes para ventanas compactas. |
 | `01-icons.js` | Iconografía SVG propia y logo `KAZE_LOGO_SVG`. |
 | `02-core.js` | Estado del cliente, puente `Kaze.send`/`notify`, tema y cristal, visibilidad del contenido, layout, toasts y modales. |
 | `03-bonsai.js` | Escena de bonsái pixel art animada (`window.KazeBonsai`), 30 fps, pausable, con viento y ráfagas. |
 | `04-audio.js` | Motor Web Audio sintetizado (`window.KazeAudio`): 9 paisajes sonoros, binaurales, campanas, Head Cleanse. |
-| `05-chrome.js` | Render de pestañas, barra de herramientas, riel y panel; acciones de ventana y espacio de trabajo. |
-| `06-sidebar.js` | Paneles Air, Boosts, Respiro, Sonidos, Notas, Marcadores, Historial, Descargas, Tableros, My Flow, KAZE AI y Menú. |
-| `07-start.js` | Portada, accesos rápidos, ajustes completos, Acerca de, Rendimiento, pantalla de pestaña dormida y enrutado interno. |
-| `08-overlays.js` | Overlay de sugerencias de dirección, buscar en página, modales y atajos de teclado. |
+| `05-chrome.js` | Render de pestañas, barra de herramientas, riel y panel; acciones de ventana y espacio de trabajo. Desde 0.3.0: `renderTabs` por diferencias (conserva nodos) con animaciones de entrada/cambio/cierre (`tabMotionOn`, `closeTabAnimated`). |
+| `06-sidebar.js` | Paneles Air, Boosts, Respiro, Sonidos, Notas, Marcadores, Historial, Descargas, Tableros, My Flow, KAZE AI, Micro-funciones, Extensiones, Importar datos y Menú. |
+| `07-start.js` | Portada, accesos rápidos, ajustes completos, Acerca de, Rendimiento, pantalla de pestaña dormida y enrutado interno. Ajustes nuevos: DNT, GPC, Solo HTTPS, limpiar al cerrar, borrar ahora, carga rápida, animaciones de pestañas. |
+| `08-overlays.js` | Overlay de sugerencias de dirección, buscar en página, modales y atajos de teclado (`Ctrl+Shift+P` → `command_palette`). |
 | `08b-tab-hover.js` | Tarjeta hover de pestaña: pide `tab_memory`, muestra RAM/estado, botones Dormir/Reanudar (`Kaze.sleepTab`, `Kaze.wakeTab`). |
-| `09-boot.js` | Arranque, recepción de mensajes de Rust, render inicial, observadores de tamaño y enlace de eventos estáticos. El bonsái se monta tras enviar `ready` para acelerar el primer pintado |
+| `08c-v03.js` | Lógica de 0.3.0: paneles Micro-funciones (30), Extensiones (instalar/activar/quitar/popup), Importar datos (análisis, selección, ejecución, historial); paleta de comandos (`Kaze.openCommandPalette`); aviso de pausa (`Kaze.syncBreakReminder`, `Kaze.showBreakReminder`); arrastrar y soltar URLs/pestañas en la barra (`Kaze.bindTabStripDnD`, `Kaze.parseDroppedUrls`); modo enfoque (`Kaze.toggleFocusMode`, `Kaze.syncFocusModeUi`). |
+| `09-boot.js` | Arranque, recepción de mensajes de Rust (incluye `extensions`, `imports`, `micro_functions`), render inicial, observadores de tamaño y enlace de eventos estáticos. El bonsái se monta tras enviar `ready` para acelerar el primer pintado. |
 
 ### 4.1 Bonsái pixel art
 
@@ -159,13 +169,14 @@ Esta separación evita interbloqueos por reentrada y hace que la interfaz nunca 
 2. Concatena `ui/*.css` en `kaze.css` y `ui/*.js` en `kaze.js` por orden alfabético.
 3. Compila los recursos Windows con `winresource` si existe `assets/icon.ico`.
 
-Dependencias Rust principales: `tao 0.38` (ventana y event loop), `webview2-com 0.39.1` + `windows 0.62` (COM de WebView2 y Win32), `serde`/`serde_json` (estado e IPC), `raw-window-handle 0.6`, `winresource 0.1.34` (build).
+Dependencias Rust principales: `tao 0.38` (ventana y event loop), `webview2-com 0.39.1` + `windows 0.62` (COM de WebView2 y Win32), `serde`/`serde_json` (estado e IPC), `zip 2.6` (CRX/ZIP de extensiones), `raw-window-handle 0.6`, `winresource 0.1.34` (build). SQLite se lee de `winsqlite3.dll` (componente de Windows), sin dependencia Rust adicional.
 
 ## 7. Límites conocidos de esta arquitectura
 
 - El motor de renderizado es WebView2 (Chromium): KAZE no reimplementa Blink/V8. La página carga con el perfil de WebView2 y las capacidades que expone el runtime instalado.
-- No se soportan extensiones de Chrome/Edge ni la Chrome Web Store; las funciones Air se implementan de forma nativa.
+- Las extensiones son un subconjunto propio (`extensions.rs`): content scripts JS/CSS y popup aislado con `chrome.*` básico. WebView2 no expone la API de extensiones de Chrome, así que no se ejecutan service workers/background, `webRequest`/`declarativeNetRequest`, `nativeMessaging`, `alarms`, `notifications` ni páginas de opciones; cada tarjeta indica la compatibilidad real. Las pestañas privadas nunca ejecutan extensiones. El almacenamiento del popup se conserva en la sesión de KAZE mediante un puente de mensajes (el iframe va con `sandbox`, origen opaco).
 - El modo privado usa InPrivate de WebView2; no oculta la IP ni sustituye a una VPN.
+- DNT (`DNT: 1`) y GPC (`Sec-GPC: 1`) son cabeceras de petición que los sitios pueden ignorar; «Solo HTTPS» actualiza navegaciones y bloquea subrecursos `http://`, pero no sustituye a HSTS ni a una auditoría TLS.
 - El proxy se configura con `--proxy-server` en las opciones del entorno WebView2 y requiere reiniciar.
 - La sesión de pestañas se guarda (incluidas las dormidas y su estado de reanudación). En modo **Equilibrado** (por defecto) viven hasta 2 vistas; en **Ultra ligero**, 1; en **Completo**, todas. Las vistas que se descargan por el límite de memoria se recargan al activarse; el modo Sleep explícito sí conserva scroll, campos no sensibles y posición del vídeo.
 - Dormir libera el WebView2 de la pestaña, pero los procesos compartidos de WebView2 (browser, GPU, utility) siguen siendo la base del navegador; el modo Sleep ahorra la memoria del renderer de esa pestaña.

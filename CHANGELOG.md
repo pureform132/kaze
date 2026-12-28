@@ -1,5 +1,62 @@
 # Changelog
 
+## 0.3.0 — 2026-12-28
+
+Versión de micro-funciones, extensiones ligeras, mudanza desde otros navegadores, privacidad reforzada, carga rápida y animaciones de pestañas.
+
+### Añadido: soltar enlaces en la barra de pestañas
+- **Arrastra una URL desde otra pestaña, otro navegador o una app y suéltala sobre la barra superior** (`#tabstrip`): se abre como pestaña nueva. Acepta `text/uri-list`, `text/plain`, `text/html` (`<a href>`) y `text/x-moz-url`; varias URLs abren una pestaña por enlace (`tab_new_many`, hasta 24); normaliza `www.dominio` a `https://` y descarta `javascript:`.
+- Pista visual «Suelta aquí para abrir como pestaña nueva» y zona resaltada mientras arrastras.
+- Reordenación de pestañas internas con línea de inserción; el índice enviado a `tab_reorder` tiene en cuenta la posición final real.
+- Nuevos comandos IPC: `tab_new_many`, `tab_close_others`, `tab_close_right`, `tab_close_duplicates`.
+
+### Añadido: 30 micro-funciones (inspiradas en Opera Air)
+- Nuevo panel **Micro-funciones** con **30 funciones** en tres categorías (10 Bienestar, 10 Pestañas, 10 Privacidad), cada una con su interruptor persistente o su acción inmediata. Catálogo en `src/micro.rs` y pantalla en `ui/08c-v03.js`.
+- **Bienestar (10):** Pausa consciente programada (aviso flotante con «Respirar» / «Luego», intervalo 5–120 min), Respiración guiada, Paisajes sonoros, Head Cleanse, Binaural Beats, Light Mute, Noise Mute, Eye Support, Bonsái y viento, Modo enfoque.
+- **Pestañas (10):** Dormir pestañas (Sleep), Deshacer cierre de pestaña, Duplicar pestaña, Fijar y silenciar pestañas, Limpieza de pestañas (cierra duplicadas), Animaciones de pestañas, Soltar enlaces en la barra de pestañas, Restaurar sesión anterior, Espacios de trabajo, Paleta de comandos y pestañas.
+- **Privacidad (10):** Importar datos de otro navegador, Bloqueo de anuncios, Bloqueo de rastreadores, Do Not Track + Global Privacy Control, Solo HTTPS, Limpiar datos al cerrar, Limpiar caché y cookies ahora, Pestañas privadas (InPrivate), Proxy propio, Extensiones ligeras.
+- El panel indica «30 / 30 implementadas» y permite filtrar por categoría. Los interruptores se guardan en `Settings` (`kaze-data.json`).
+
+### Añadido: extensiones ligeras
+- Panel **Extensiones** para instalar desde **ID o URL de Chrome Web Store**, **URL directa `.crx`/`.zip`**, **`.crx`/`.zip` local** o **carpeta desempaquetada** (también `file:///…`), con soporte de manifiestos v2 y v3.
+- Ejecuta **content scripts** JS y CSS con `matches`, `exclude_matches` y `run_at` (`document_start`, `document_end`, `document_idle`), y muestra el **popup** en un iframe aislado (`sandbox="allow-scripts allow-forms allow-modals"`) con un puente `chrome.*` básico: `storage` (`local`/`sync`/`session`), `runtime` (`id`, `getManifest`, `getURL`, `sendMessage`), `i18n.getMessage`, `tabs.query` y `tabs.create` (abre una pestaña http/https en KAZE). Los recursos locales del popup (`<script src>`, `<link rel="stylesheet">`, `<img src>`) se incrustan automáticamente.
+- Activar, desactivar y quitar extensiones desde su tarjeta; el estado y las extensiones instaladas persisten en `kaze-data.json`. Reinstalar la misma extensión la actualiza (ID estable por origen).
+- **Compatibilidad honesta:** WebView2 no expone la API de extensiones de Chrome. No se ejecutan service workers/background, `webRequest`/`declarativeNetRequest`, `nativeMessaging`, `alarms`, `notifications`, páginas de opciones ni mensajería real entre contextos; cada tarjeta lo indica («Compatible», «Parcial» o «Limitada») y explica por qué. Las pestañas privadas nunca ejecutan extensiones.
+- El almacenamiento del popup se conserva al reabrirlo durante la sesión de KAZE mediante un puente de mensajes. No se afirma compatibilidad con «cualquier extensión»: solo funcionan las que se apoyan en content scripts y/o popup.
+
+### Añadido: mudanza desde otros navegadores
+- Panel **Importar datos** que detecta perfiles de **Chrome, Chrome Beta, Edge, Brave, Vivaldi, Chromium, Yandex, Opera, Opera Air, Opera GX y Firefox** (en `%LOCALAPPDATA%` y `%APPDATA%`), en modo **solo lectura** y copiando las bases SQLite antes de consultarlas.
+- Importa **historial** (`History` / `places.sqlite`), **marcadores** (`Bookmarks` / `moz_bookmarks`) y **extensiones locales** (`Extensions/` o `extensions.json`); si una extensión de Chrome/Opera solo está como ID de Chrome Web Store, se descarga de la tienda (salvo Edge/Yandex, que usan su propia tienda y se avisa).
+- Deduplicación por URL en marcadores e historial: reimportar no duplica nada. Los datos importados quedan en KAZE tras reiniciar.
+- No se importan contraseñas, cookies, tarjetas, datos de formularios ni pestañas abiertas.
+- Nuevos módulos Rust: `src/import.rs` y `src/sqlite.rs` (envoltorio de solo lectura sobre `winsqlite3.dll`).
+- Variables de prueba `KAZE_IMPORT_LOCALAPPDATA` y `KAZE_IMPORT_APPDATA` para apuntar a perfiles sintéticos.
+
+### Añadido: privacidad y velocidad
+- **DNT y GPC por defecto:** KAZE añade `DNT: 1` y `Sec-GPC: 1` a todas las peticiones web mediante `WebResourceRequested` (`ICoreWebView2HttpRequestHeaders::SetHeader`), desactivables por separado de forma conjunta en ajustes/micro-funciones.
+- **Solo HTTPS:** actualiza las navegaciones `http://` a `https://` y bloquea subrecursos `http://` con una respuesta 403; los hosts locales (`localhost`, `127.*`, `192.168.*`, `10.*`, `.local`, etc.) quedan exentos.
+- **Limpiar datos al cerrar** (`clear_on_exit`): al salir borra caché, cookies y almacenamiento del perfil WebView2 con `ICoreWebView2Profile2::ClearBrowsingDataAll` antes de terminar el proceso (conserva marcadores, notas y extensiones).
+- **Borrar caché, cookies e historial ahora:** botón en Configuración → Privacidad y micro-función `clear_now` (con confirmación); limpia el perfil WebView2, el historial, las descargas terminadas y las páginas visitadas; guarda `last_cleared_at` y lo muestra en la interfaz.
+- **Carga rápida de páginas** (`fast_loads`, activada por defecto): añade a WebView2 `--disable-background-networking --disable-component-update --disable-domain-reliability --no-pings --no-first-run`; las vistas siguen siendo perezosas y las páginas internas no crean ningún WebView2.
+- **Proxy propio** accesible desde el catálogo de micro-funciones y la configuración.
+
+### Añadido: paleta de comandos, enfoque y avisos
+- **Paleta de comandos y pestañas (`Ctrl+Shift+P`)**: busca cualquier pestaña del espacio activo o comando de KAZE, con filtrado instantáneo, navegación con flechas, `Enter` para ejecutar y `Escape` para cerrar. Incluye abrir paneles, activar enfoque/silencios, borrar datos, cambiar de espacio, abrir configuración de privacidad o rendimiento, etc.
+- **Modo enfoque**: oculta el riel y la barra de marcadores, silencia el audio y muestra el botón «Salir de enfoque».
+- **Aviso de pausa** configurable (5–120 min) con acciones «Respirar» y «Luego».
+- **Modo silencioso para empezar a escribir** (`light_mute`/`noise_mute` desde la paleta y las micro-funciones).
+
+### Añadido: animaciones de pestañas
+- `renderTabs` ahora dibuja por diferencias (conserva los nodos existentes): animación de entrada de pestañas nuevas (`tab-enter`), pulso al activar (`just-activated`) y colapso suave al cerrar (`closing`, tanto con la × como con clic central y `Ctrl+W`).
+- Nuevo ajuste **Animaciones de pestañas** en Configuración → Apariencia y en el catálogo de micro-funciones; se desactiva con «Reducir movimiento».
+
+### Cambiado
+- La interfaz conoce `extensions`, `imports`, `micro_functions` y `last_cleared_at` desde `bootstrap`.
+- `Settings` añade `gpc`, `https_only`, `clear_on_exit`, `fast_loads`, `tab_animations`, `focus_mode`, `break_reminder`, `break_interval` y `micro`.
+- Nueva dependencia: `zip` (descompresión ZIP/CRX). `Cargo.lock` actualizado.
+- `build_ui_html` incluye las nuevas hojas `ui/55-v03.css` y `ui/08c-v03.js` automáticamente (orden alfabético de `ui/`).
+- `docs/PARITY.md`, `docs/ARCHITECTURE.md`, `docs/TESTING.md`, `docs/MANUAL-TEST.md` y `docs/PERFORMANCE.md` actualizados a 0.3.0; nueva suite E2E `scripts/dev/v03-check.mjs` y nota de release `docs/RELEASE_NOTES-0.3.0.md`.
+
 ## 0.2.0 — 2026-12-28
 
 Versión de navegación real y uso diario. Corrige el bloqueo crítico de 0.1.0 por el que las páginas cargaban detrás de la interfaz y no se veían.

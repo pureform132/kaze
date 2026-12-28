@@ -1,9 +1,9 @@
 /* KAZE · inicio, páginas internas y configuración completa */
 (function () {
   const Kaze = window.Kaze;
-  const SIDEBAR_ORDER = ['air', 'boosts', 'break', 'soundscapes', 'notes', 'bookmarks', 'history', 'downloads', 'pinboards', 'flow', 'ai', 'settings'];
+  const SIDEBAR_ORDER = ['air', 'boosts', 'break', 'soundscapes', 'notes', 'bookmarks', 'history', 'downloads', 'pinboards', 'flow', 'ai', 'micro', 'import', 'extensions', 'settings'];
   Kaze.SIDEBAR_ORDER = SIDEBAR_ORDER;
-  const SIDEBAR_LABELS = { air: 'Air', boosts: 'Boosts', break: 'Tomar un respiro', soundscapes: 'Sonidos', notes: 'Notas', bookmarks: 'Marcadores', history: 'Historial', downloads: 'Descargas', pinboards: 'Tableros', flow: 'My Flow', ai: 'KAZE AI', settings: 'Configuración' };
+  const SIDEBAR_LABELS = { air: 'Air', boosts: 'Boosts', break: 'Tomar un respiro', soundscapes: 'Sonidos', notes: 'Notas', bookmarks: 'Marcadores', history: 'Historial', downloads: 'Descargas', pinboards: 'Tableros', flow: 'My Flow', ai: 'KAZE AI', micro: 'Micro-funciones', import: 'Importar datos', extensions: 'Extensiones', settings: 'Configuración' };
 
   const QUOTES = [
     ['El viento no empuja al bonsái: le enseña a inclinarse.', 'Viento sereno'],
@@ -243,8 +243,9 @@
           ${controlToggle('show_bookmarks_bar', 'Barra de marcadores', 'Muestra tus marcadores debajo de la barra de direcciones, siempre a un clic.', s.show_bookmarks_bar)}
           ${controlSegmented('wind_level', 'Ventisca del bonsái', 'Intensidad del viento que mece el árbol y las partículas.', [[0, 'En calma'], [1, 'Brisa'], [2, 'Ventisca'], [3, 'Ventarrón']], s.wind_level)}
           ${controlToggle('bonsai', 'Bonsái de fondo', 'Escena pixel art animada como fondo del navegador.', s.bonsai !== false)}
-          ${controlToggle('animations', 'Animaciones de la interfaz', 'Transiciones suaves en botones, pestañas y paneles.', s.animations !== false)}
-          ${controlToggle('reduce_motion', 'Reducir movimiento', 'Desactiva animaciones aunque el resto siga activado.', s.reduce_motion)}
+          ${controlToggle('animations', 'Animaciones de la interfaz', 'Transiciones suaves en botones, paneles y fondos.', s.animations !== false)}
+          ${controlToggle('tab_animations', 'Animaciones de pestañas', 'Las pestañas nuevas se deslizan, la activa late al cambiar y las cerradas se pliegan antes de desaparecer.', s.tab_animations !== false)}
+          ${controlToggle('reduce_motion', 'Reducir movimiento', 'Desactiva todas las animaciones aunque el resto siga activado.', s.reduce_motion)}
           ${controlTextarea('custom_css', 'CSS propio en páginas', 'Para usuarios avanzados: se inyecta al cargar cada página web. Déjalo vacío si no lo necesitas.', s.custom_css, 'body { letter-spacing: 0.01em; }', false)}
         </div>`;
     }
@@ -263,7 +264,16 @@
         </div>`;
     }
     if (section === 'privacy') {
+      const lastCleared = Kaze.state.last_cleared_at ? 'Última limpieza: ' + Kaze.formatRelative(Kaze.state.last_cleared_at) + '.' : 'Aún no has limpiado los datos desde KAZE.';
       return `
+        <div class="card">
+          <div class="setting-group-title">Privacidad avanzada</div>
+          ${controlToggle('dnt', 'Do Not Track (DNT)', 'Añade la cabecera DNT: 1 a todas las peticiones web. Los sitios pueden ignorarla, pero muchos la respetan.', s.dnt !== false)}
+          ${controlToggle('gpc', 'Global Privacy Control (GPC)', 'Añade Sec-GPC: 1 para comunicar formalmente tu elección de no ser rastreado. Es obligatorio en varias jurisdicciones.', s.gpc !== false)}
+          ${controlToggle('https_only', 'Solo HTTPS', 'Actualiza las navegaciones http:// a https:// y bloquea recursos http:// (salvo localhost y redes locales) para evitar conexiones en claro.', s.https_only)}
+          ${controlToggle('clear_on_exit', 'Limpiar datos al cerrar', 'Al salir de KAZE borra caché, cookies y almacenamiento web del perfil. Conserva marcadores, notas, extensiones y contraseñas guardadas por ti.', s.clear_on_exit)}
+          <div class="setting-row"><div class="setting-info"><div class="setting-title">Borrar caché, cookies e historial ahora</div><div class="setting-desc">Borra el almacenamiento del perfil WebView2 y el historial de KAZE sin esperar a cerrar. No toca marcadores, notas, extensiones ni contraseñas. ${Kaze.esc(lastCleared)}</div></div><div class="setting-control"><button class="btn btn-ghost btn-sm" id="privacy-clear-now">${Kaze.icon('eraser', 14)} Borrar datos ahora</button></div></div>
+        </div>
         <div class="card">
           <div class="setting-group-title">Bloqueo nativo</div>
           ${controlToggle('ad_block', 'Bloquear anuncios', 'Filtro de peticiones en Rust: evita dominios publicitarios conocidos antes de que se dibujen.', s.ad_block)}
@@ -294,6 +304,11 @@
           <div class="setting-hint">Objetivo de diseño: KAZE en reposo con una página abierta debe rondar los 250 MB sumando el proceso Rust y el runtime WebView2. El consumo real depende de la página y de las extensiones/medios que use.</div>
         </div>
         <div class="card">
+          <div class="setting-group-title">Carga rápida</div>
+          ${controlToggle('fast_loads', 'Carga rápida de páginas', 'Pasa argumentos al motor WebView2 para desactivar redes en segundo plano, actualizaciones de componentes, informes de dominio y pings. Reduce trabajo invisible y deja más recursos para la página.', s.fast_loads !== false)}
+          <div class="setting-hint">Se aplica al reiniciar KAZE. El bloqueo de anuncios y rastreadores ya actúa antes de descargar el recurso; las páginas internas no crean procesos de página.</div>
+        </div>
+        <div class="card">
           <div class="card-title">${Kaze.icon('info', 16)} Motor</div>
           <div class="engine-list">
             <div class="engine-row"><span class="engine-key">Runtime de páginas</span><span class="engine-val">Microsoft Edge WebView2 ${Kaze.esc(Kaze.state.engine_version || '')}</span></div>
@@ -317,7 +332,7 @@
         </div>`;
     }
     if (section === 'shortcuts') {
-      const rows = [['Nueva pestaña', ['Ctrl', 'T']], ['Cerrar pestaña', ['Ctrl', 'W']], ['Reabrir pestaña', ['Ctrl', 'Shift', 'T']], ['Nueva ventana privada', ['Ctrl', 'Shift', 'N']], ['Enfocar barra de direcciones', ['Ctrl', 'L']], ['Recargar', ['Ctrl', 'R']], ['Recarga forzada', ['Ctrl', 'Shift', 'R']], ['Atrás / Adelante', ['Alt', '← / →']], ['Añadir a marcadores', ['Ctrl', 'D']], ['Historial', ['Ctrl', 'H']], ['Descargas', ['Ctrl', 'J']], ['Buscar en la página', ['Ctrl', 'F']], ['Imprimir', ['Ctrl', 'P']], ['Zoom + / − / 100%', ['Ctrl', '+ / − / 0']], ['Siguiente / anterior pestaña', ['Ctrl', 'Tab']], ['Pantalla completa', ['F11']], ['Configuración', ['Ctrl', ',']]];
+      const rows = [['Nueva pestaña', ['Ctrl', 'T']], ['Cerrar pestaña', ['Ctrl', 'W']], ['Reabrir pestaña', ['Ctrl', 'Shift', 'T']], ['Nueva ventana privada', ['Ctrl', 'Shift', 'N']], ['Enfocar barra de direcciones', ['Ctrl', 'L']], ['Paleta de comandos y pestañas', ['Ctrl', 'Shift', 'P']], ['Recargar', ['Ctrl', 'R']], ['Recarga forzada', ['Ctrl', 'Shift', 'R']], ['Atrás / Adelante', ['Alt', '← / →']], ['Añadir a marcadores', ['Ctrl', 'D']], ['Historial', ['Ctrl', 'H']], ['Descargas', ['Ctrl', 'J']], ['Buscar en la página', ['Ctrl', 'F']], ['Imprimir', ['Ctrl', 'P']], ['Zoom + / − / 100%', ['Ctrl', '+ / − / 0']], ['Siguiente / anterior pestaña', ['Ctrl', 'Tab']], ['Pantalla completa', ['F11']], ['Configuración', ['Ctrl', ',']]];
       return `<div class="card"><div class="setting-group-title">Atajos de KAZE</div>${rows.map(([label, keys]) => `<div class="kbd-row"><span>${label}</span><span class="kbd-keys">${keys.map((k) => `<kbd>${k}</kbd>`).join('')}</span></div>`).join('')}</div>`;
     }
     return '';
@@ -409,6 +424,20 @@
     const exp = document.getElementById('settings-export');
     if (exp) exp.addEventListener('click', async () => {
       try { const r = await Kaze.send('data_export'); Kaze.toast('Respaldo guardado en ' + r.path, 'success'); } catch (e) { Kaze.toast(e.message, 'error'); }
+    });
+    const clearNow = document.getElementById('privacy-clear-now');
+    if (clearNow) clearNow.addEventListener('click', () => {
+      Kaze.confirm('¿Borrar caché, cookies e historial?', 'Se borran la caché, las cookies, el almacenamiento web y el historial de KAZE. Tus marcadores, notas, extensiones y contraseñas guardadas se conservan. Esta acción no se puede deshacer.', 'Borrar ahora', async () => {
+        try {
+          const r = await Kaze.send('clear_browsing_data', {}, 90000);
+          if (r && r.cleared) {
+            Kaze.state.last_cleared_at = r.at || Date.now();
+            Kaze.toast('Caché, cookies e historial borrados.', 'success');
+            const cur = Kaze.activeTab();
+            if (cur && cur.internal && Kaze.routeOf && Kaze.routeOf(cur) === 'settings') Kaze.renderInternal();
+          }
+        } catch (e) { Kaze.toast(e.message, 'error'); }
+      }, true);
     });
     const reset = document.getElementById('settings-reset');
     if (reset) reset.addEventListener('click', () => {

@@ -14,6 +14,9 @@
     pinboards: { title: 'Tableros', subtitle: 'Recortes, enlaces y notas visuales.', icon: 'pinboards' },
     flow: { title: 'My Flow', subtitle: 'Un espacio para soltar enlaces y texto.', icon: 'flow' },
     ai: { title: 'KAZE AI', subtitle: 'Un asistente sereno, con tu propia clave.', icon: 'sparkles' },
+    micro: { title: 'Micro-funciones', subtitle: '30 gestos pequeños que cuidan tu día a día.', icon: 'sparkles' },
+    import: { title: 'Importar datos', subtitle: 'Historial, marcadores y extensiones de otros navegadores.', icon: 'import' },
+    extensions: { title: 'Extensiones', subtitle: 'Instala y gestiona extensiones ligeras.', icon: 'puzzle' },
     menu: { title: 'Menú', subtitle: 'Todo KAZE, a un clic.', icon: 'menu' },
     settings: { title: 'Configuración', subtitle: 'Ajustes, privacidad y rendimiento.', icon: 'settings' },
   };
@@ -32,45 +35,141 @@
     return Kaze.hostOf(t.url) || 'Nueva pestaña';
   };
 
+  // Anima o no las pestañas según «Animaciones de pestañas» y «Reducir movimiento».
+  Kaze.tabMotionOn = function () {
+    const root = document.documentElement;
+    return root.getAttribute('data-tab-motion') !== 'off' && root.getAttribute('data-motion') !== 'off';
+  };
+
+  function scheduleTabClassClear(el, classes, ms) {
+    if (el._kazeAnimTimer) clearTimeout(el._kazeAnimTimer);
+    el._kazeAnimTimer = setTimeout(() => {
+      el._kazeAnimTimer = 0;
+      classes.forEach((c) => el.classList.remove(c));
+      if (el._kazeEnterTimer) { clearTimeout(el._kazeEnterTimer); el._kazeEnterTimer = 0; }
+    }, ms);
+  }
+
+  function tabInnerHtml(t) {
+    const title = Kaze.tabTitle(t);
+    let iconHtml;
+    if (t.internal) {
+      const route = String(t.url || '').replace('kaze://', '').split(/[\/?#]/)[0] || 'start';
+      iconHtml = `<span class="tab-icon tone-ink">${Kaze.icon(Kaze.routeIcon(route), 12)}</span>`;
+    } else {
+      iconHtml = `<span class="tab-icon tone-${Kaze.toneFor(t.url || title)}">${Kaze.esc(Kaze.monogram(title, t.url))}</span>`;
+    }
+    const badges = [];
+    if (t.private) badges.push('<span class="tab-badge">Priv</span>');
+    if (t.sleeping) badges.push(`<span class="tab-badge tab-badge-sleep" title="Pestaña dormida">${Kaze.icon('moon', 10)}</span>`);
+    if (t.pinned) badges.push(`<span class="tab-badge" title="Fijada">${Kaze.icon('pin', 10)}</span>`);
+    if (t.muted) badges.push(`<span class="tab-badge" title="Silenciada">${Kaze.icon('volumeOff', 10)}</span>`);
+    const tail = t.loading
+      ? '<span class="tab-spinner" aria-label="Cargando"></span>'
+      : `<button class="tab-close" data-tab-close="${t.id}" aria-label="Cerrar pestaña">${Kaze.icon('x', 12)}</button>`;
+    return {
+      title,
+      html: `${iconHtml}<span class="tab-title">${Kaze.esc(title)}</span>${badges.join('')}${tail}`,
+    };
+  }
+
+  // Render por diferencias: conserva los nodos existentes para poder animar la
+  // entrada, el cambio de pestaña activa y el cierre (colapso suave) sin que
+  // todas las pestañas parpadeen en cada actualización.
   Kaze.renderTabs = function () {
     const wrap = document.getElementById('tabs');
     if (!wrap) return;
     const ws = Kaze.state.active_workspace || 'Personal';
     const tabs = Kaze.state.tabs.filter((t) => t.workspace === ws);
-    wrap.innerHTML = tabs.map((t) => {
-      const active = t.id === Kaze.state.active_tab;
-      const title = Kaze.tabTitle(t);
-      let iconHtml;
-      if (t.internal) {
-        const route = String(t.url || '').replace('kaze://', '').split(/[\/?#]/)[0] || 'start';
-        iconHtml = `<span class="tab-icon tone-ink">${Kaze.icon(Kaze.routeIcon(route), 12)}</span>`;
-      } else {
-        iconHtml = `<span class="tab-icon tone-${Kaze.toneFor(t.url || title)}">${Kaze.esc(Kaze.monogram(title, t.url))}</span>`;
-      }
-      const badges = [];
-      if (t.private) badges.push('<span class="tab-badge">Priv</span>');
-      if (t.sleeping) badges.push(`<span class="tab-badge tab-badge-sleep" title="Pestaña dormida">${Kaze.icon('moon', 10)}</span>`);
-      if (t.pinned) badges.push(`<span class="tab-badge" title="Fijada">${Kaze.icon('pin', 10)}</span>`);
-      if (t.muted) badges.push(`<span class="tab-badge" title="Silenciada">${Kaze.icon('volumeOff', 10)}</span>`);
-      const tail = t.loading
-        ? '<span class="tab-spinner" aria-label="Cargando"></span>'
-        : `<button class="tab-close" data-tab-close="${t.id}" aria-label="Cerrar pestaña">${Kaze.icon('x', 12)}</button>`;
-      return `<div class="tab ${active ? 'active' : ''} ${t.private ? 'private' : ''} ${t.sleeping ? 'sleeping' : ''}" data-tab-id="${t.id}" role="tab" aria-selected="${active}" aria-label="${Kaze.esc(title)}" draggable="true">
-        ${iconHtml}
-        <span class="tab-title">${Kaze.esc(title)}</span>
-        ${badges.join('')}
-        ${tail}
-      </div>`;
-    }).join('');
-    // Update tab strip overflow hint / empty state
+    const motion = Kaze.tabMotionOn();
     if (!tabs.length) {
       wrap.innerHTML = '<span class="tab-empty-hint">Nueva pestaña</span>';
+      wrap.setAttribute('data-empty', '1');
+      wrap.removeAttribute('data-active-id');
+      return;
     }
-    // Mantener visible la pestaña activa cuando hay muchas pestañas
-    const activeEl = wrap.querySelector('.tab.active');
-    if (activeEl && activeEl.scrollIntoView) {
+    wrap.setAttribute('data-empty', '0');
+    const hint = wrap.querySelector('.tab-empty-hint');
+    if (hint) hint.remove();
+    const prevActive = Number(wrap.getAttribute('data-active-id') || 0);
+    const existing = new Map();
+    wrap.querySelectorAll('.tab').forEach((el) => existing.set(Number(el.getAttribute('data-tab-id')), el));
+    const keep = new Set();
+    let activeEl = null;
+    tabs.forEach((t) => {
+      keep.add(t.id);
+      const active = t.id === Kaze.state.active_tab;
+      const info = tabInnerHtml(t);
+      const sig = [
+        active ? 1 : 0, t.private ? 1 : 0, t.sleeping ? 1 : 0, t.loading ? 1 : 0,
+        t.pinned ? 1 : 0, t.muted ? 1 : 0, info.html,
+      ].join('|');
+      let el = existing.get(t.id);
+      const isNew = !el;
+      if (isNew) {
+        el = document.createElement('div');
+        el.innerHTML = info.html;
+      } else if (el.getAttribute('data-sig') !== sig) {
+        if (el._kazeEnterTimer) { clearTimeout(el._kazeEnterTimer); el._kazeEnterTimer = 0; }
+        el.innerHTML = info.html;
+        el.setAttribute('data-sig', sig);
+        if (el._kazeRemoving) { wrap.appendChild(el); return; }
+      } else {
+        wrap.appendChild(el);
+        if (active) activeEl = el;
+        return;
+      }
+      if (el._kazeRemoving) { el.classList.remove('closing'); el._kazeRemoving = false; }
+      const switched = active && prevActive && prevActive !== t.id;
+      el.className = 'tab' + (active ? ' active' : '') + (t.private ? ' private' : '') + (t.sleeping ? ' sleeping' : '');
+      el.setAttribute('data-tab-id', String(t.id));
+      el.setAttribute('role', 'tab');
+      el.setAttribute('draggable', 'true');
+      el.setAttribute('aria-selected', active ? 'true' : 'false');
+      el.setAttribute('aria-label', info.title);
+      el.setAttribute('data-sig', sig);
+      if (motion) {
+        if (isNew && !(active && prevActive)) {
+          el.classList.add('tab-enter');
+          scheduleTabClassClear(el, ['tab-enter'], 380);
+        } else if (switched) {
+          el.classList.add('just-activated');
+          scheduleTabClassClear(el, ['just-activated'], 380);
+        }
+      }
+      wrap.appendChild(el);
+      if (active) activeEl = el;
+    });
+    // Pestañas que ya no están en el estado: se pliegan antes de desaparecer.
+    existing.forEach((el, id) => {
+      if (keep.has(id) || el._kazeRemoving) return;
+      if (!motion) { el.remove(); return; }
+      el._kazeRemoving = true;
+      el.classList.add('closing');
+      el.style.pointerEvents = 'none';
+      setTimeout(() => { if (el.parentNode) el.remove(); }, 240);
+    });
+    wrap.setAttribute('data-active-id', String(Kaze.state.active_tab || 0));
+    if (activeEl && activeEl.scrollIntoView && (!prevActive || prevActive !== Kaze.state.active_tab)) {
       try { activeEl.scrollIntoView({ inline: 'nearest', block: 'nearest' }); } catch (e) {}
     }
+  };
+
+  // Cierra una pestaña con animación de colapso; si el movimiento está desactivado,
+  // el cierre es inmediato.
+  Kaze.closeTabAnimated = function (id) {
+    const el = document.querySelector(`.tab[data-tab-id="${id}"]`);
+    if (!el || !Kaze.tabMotionOn() || el.classList.contains('closing')) {
+      return Kaze.send('tab_close', { id: id });
+    }
+    el._kazeRemoving = true;
+    el.classList.add('closing');
+    if (el._kazeEnterTimer) { clearTimeout(el._kazeEnterTimer); el._kazeEnterTimer = 0; }
+    setTimeout(() => {
+      Kaze.send('tab_close', { id: id }).catch(() => {});
+      setTimeout(() => { if (el.parentNode) el.remove(); }, 240);
+    }, 185);
+    return Promise.resolve({ animated: true });
   };
 
   Kaze.renderToolbar = function () {
@@ -148,7 +247,7 @@
   };
 
   Kaze.railItems = function () {
-    const allowed = ['air', 'boosts', 'break', 'soundscapes', 'notes', 'bookmarks', 'history', 'downloads', 'pinboards', 'flow', 'ai', 'settings'];
+    const allowed = ['air', 'boosts', 'break', 'soundscapes', 'notes', 'bookmarks', 'history', 'downloads', 'pinboards', 'flow', 'ai', 'micro', 'import', 'extensions', 'settings'];
     let items = Array.isArray(Kaze.state.settings.sidebar_items) ? Kaze.state.settings.sidebar_items.filter((x) => allowed.includes(x)) : allowed;
     if (!items.length) items = ['air', 'notes', 'bookmarks', 'history', 'settings'];
     return items;
