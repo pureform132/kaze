@@ -48,10 +48,10 @@ Los scripts esperan a que `window.Kaze.state.ready` sea `true` y sondea el estad
 | Suite | Archivo | Qué comprueba | Resultado release |
 |---|---|---|---|
 | Funciones base y UI | `scripts/dev/features-check.mjs` | Crear nota desde el panel, navegar por la barra de direcciones, título real, marcador con estrella, historial, Find, zoom, Snapshot, IPC no bloqueado, Light/Noise Mute, pestañas (nueva, fijar, cambiar, cerrar), pestaña privada, accesos rápidos (añadir/quitar), ajuste de saludo, exportar datos, filtro de anuncios/rastreadores en página local | **23/23** |
+| Atajos, ventana y persistencia | `scripts/dev/misc-check.mjs` | Ctrl+T, Ctrl+W, Ctrl+L, Escape, Ctrl+F, maximizar/restaurar, `memory`, `trim_memory`, historial y marcador (crear/eliminar), silenciar y duplicar pestaña, guardado de ajustes en `kaze-data.json`, `new_window` | **18/18** |
 | Navegación real | `scripts/dev/navigation-check.mjs` | Atrás/adelante, `target="_blank"` → nueva pestaña de KAZE, cierre y vuelta a la pestaña anterior, descarga real a disco (estado, bytes y contenido), overlay de direcciones con historial, Light Mute sobre la página, reabrir pestaña cerrada | **17/17** |
 | KAZE AI | `scripts/dev/ai-check.mjs` | Llamada WinHTTP a un servidor local compatible con OpenAI, cabecera `Authorization`, modelo y mensajes, contexto de página, panel de chat, error claro sin clave | **7/7** |
 | Air / respiro / sonido | `scripts/dev/air-check.mjs` | Respiración (inicio, avance, parada), grounding 5·4·3·2·1, Head Cleanse (inicio/parada), binaurales (activar, cambiar Hz, detener), Noise/Light Mute, paisajes de lluvia/viento con temporizador y parada, edición/borrado de notas, crear pin, enviar a My Flow | **26/26** |
-| Atajos, ventana y persistencia | `scripts/dev/misc-check.mjs` | Ctrl+T, Ctrl+W, Ctrl+L, Escape, Ctrl+F, maximizar/restaurar, `memory`, `trim_memory`, historial y marcador (crear/eliminar), silenciar y duplicar pestaña, guardado de ajustes en `kaze-data.json`, `new_window` | **18/18** (build de desarrollo; ver §4 sobre la espera añadida al evento de historial) |
 
 ### Salidas literales destacadas (release)
 
@@ -130,7 +130,7 @@ SUMMARY: 18/18 passed
 ## 3. Evidencias en disco
 
 - `research/logs-features-check.json`, `research/logs-navigation-check.json`, `research/logs-ai-check.json`, `research/logs-air-check.json`, `research/logs-misc-check.json` (resultados estructurados de cada suite).
-- `research/logs-release-features.txt`, `logs-release-navigation.txt`, `logs-release-ai.txt` y `logs-release-air.txt` (salida literal de las suites sobre `dist/KAZE.exe` release).
+- `research/logs-release-features.txt`, `logs-release-navigation.txt`, `logs-release-ai.txt`, `logs-release-air.txt` y `logs-release-misc.txt` (salida literal de las suites sobre `dist/KAZE.exe` release).
 - `research/opera-air/screenshots/` (investigación de Opera Air y capturas de desarrollo).
 - `docs/screenshots/` (galería final de KAZE).
 - `research/memory-release-start.json` y `research/memory-release-example.json` (mediciones de memoria).
@@ -141,7 +141,7 @@ SUMMARY: 18/18 passed
 - **Interacción física**: los clics y teclas se simulan mediante CDP. Arrastrar la ventana con el ratón, el redimensionado manual y la interacción táctil no se han automatizado.
 - **Red**: `example.com` y los servidores locales de prueba se usaron para no depender de servicios externos; el equipo de pruebas tenía poco ancho de banda/CPU en algunos momentos y eso produjo pequeños retardos en eventos (por eso las suites sondean).
 - **Carga del sistema**: durante las pruebas había un juego (Asphalt 8) y otras aplicaciones abiertas en el equipo de 4 GB de RAM; el servidor de herramientas se reinició varias veces por falta de memoria. Ninguna de esas interrupciones provino de KAZE: el navegador se relanzó entre suites. Las suites que pasaron lo hicieron contra `dist/KAZE.exe` release.
-- **`misc-check`**: la primera ejecución release dio 17/18 porque la comprobación «historial contiene example.com» se hacía antes de que el evento `history` (enviado justo después del de `tabs`) llegara a la UI. Se añadió la espera correspondiente en el script; el comportamiento de la app ya quedó demostrado por las suites `features` y `navigation` sobre release.
+- **`misc-check`**: la primera ejecución release dio 17/18 porque la comprobación «historial contiene example.com» se hacía antes de que el evento `history` (enviado justo después del de `tabs`) llegara a la UI. Se añadió la espera correspondiente en el script; la ejecución release final dio **18/18** (`research/logs-release-misc.txt`).
 - **No pruebas unitarias de la UI con jsdom**: la UI se prueba de extremo a extremo sobre WebView2 real.
 
 ## 5. Reproducir todas las pruebas

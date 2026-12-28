@@ -58,7 +58,7 @@
     {
       "name": "marcador creado",
       "ok": true,
-      "detail": "{\"created_at\":1798430021227,\"id\":8,\"title\":\"Example Domain\",\"url\":\"https://example.com/\"}"
+      "detail": "{\"created_at\":1798435460122,\"id\":8,\"title\":\"Example Domain\",\"url\":\"https://example.com/\"}"
     },
     {
       "name": "marcador eliminado",
@@ -91,5 +91,5 @@
       "detail": "true"
     }
   ],
-  "when": "2026-12-28T03:53:52.198Z"
+  "when": "2026-12-28T05:24:32.833Z"
 }
