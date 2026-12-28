@@ -1,0 +1,90 @@
+{
+  "results": [
+    {
+      "name": "carga página local 1",
+      "ok": true,
+      "detail": "{\"url\":\"http://127.0.0.1:8765/page1\",\"title\":\"Página Uno\",\"err\":null}"
+    },
+    {
+      "name": "clic en enlace en la misma pestaña",
+      "ok": true,
+      "detail": "{\"url\":\"http://127.0.0.1:8765/page2\",\"title\":\"Página Dos\"}"
+    },
+    {
+      "name": "botón atrás habilitado",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "atrás vuelve a página 1",
+      "ok": true,
+      "detail": "http://127.0.0.1:8765/page1"
+    },
+    {
+      "name": "botón adelante habilitado",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "adelante vuelve a página 2",
+      "ok": true,
+      "detail": "http://127.0.0.1:8765/page2"
+    },
+    {
+      "name": "target=_blank abre una nueva pestaña de KAZE",
+      "ok": true,
+      "detail": "{\"before\":1,\"after\":2,\"activeUrl\":\"http://127.0.0.1:8765/page2\"}"
+    },
+    {
+      "name": "al cerrar vuelve a la pestaña anterior",
+      "ok": true,
+      "detail": "{\"url\":\"http://127.0.0.1:8765/page1\",\"loading\":false}"
+    },
+    {
+      "name": "descarga registrada por Rust",
+      "ok": true,
+      "detail": "{\"file_name\":\"kaze-test-my6q52on.txt\",\"id\":14,\"path\":\"C:\\\\Users\\\\DAMSRIS NIBAL\\\\Downloads\\\\kaze-test-my6q52on.txt\",\"received_bytes\":28,\"started_at\":1798428938325,\"state\":\"completed\",\"total_bytes\":28,\"url\":\"http://127.0.0.1:8765/file-my6q52on.txt\"}"
+    },
+    {
+      "name": "archivo descargado en disco",
+      "ok": true,
+      "detail": "C:\\Users\\DAMSRIS NIBAL\\Downloads\\kaze-test-my6q52on.txt"
+    },
+    {
+      "name": "descarga completada",
+      "ok": true,
+      "detail": "completed · C:\\Users\\DAMSRIS NIBAL\\Downloads\\kaze-test-my6q52on.txt"
+    },
+    {
+      "name": "contenido descargado correcto",
+      "ok": true,
+      "detail": "KAZE download test my6q52on"
+    },
+    {
+      "name": "overlay de dirección se abre con sugerencias",
+      "ok": true,
+      "detail": "[{\"k\":\"open\",\"t\":\"Abrir http://127.0.0.1:8765/page1\"},{\"k\":\"history\",\"t\":\"Página Uno\"}]"
+    },
+    {
+      "name": "sugerencias filtran historial/marcadores",
+      "ok": true,
+      "detail": "[{\"k\":\"search\",\"t\":\"Buscar «Página»\",\"u\":\"Página\"},{\"k\":\"history\",\"t\":\"Página Uno\",\"u\":\"http://127.0.0.1:8765/page1\"},{\"k\":\"history\",\"t\":\"Página Dos\",\"u\":\"http://127.0.0.1:8765/page2\"}]"
+    },
+    {
+      "name": "overlay de dirección se cierra",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Light Mute aplica filtro a la página",
+      "ok": true,
+      "detail": "brightness(0.8) saturate(0.88)"
+    },
+    {
+      "name": "reabrir pestaña cerrada",
+      "ok": true,
+      "detail": "{\"beforeReopen\":1,\"afterReopen\":2}"
+    }
+  ],
+  "when": "2026-12-28T03:35:45.825Z"
+}

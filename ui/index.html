@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="es" data-theme="light" data-accent="kaze" data-motion="on">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KAZE</title>
+<style>/*__KAZE_FONTS__*/</style>
+<style>/*__KAZE_CSS__*/</style>
+</head>
+<body>
+<canvas id="bonsai-canvas" aria-hidden="true"></canvas>
+<div id="app-shell">
+  <header id="chrome-top">
+    <div class="tabstrip" id="tabstrip">
+      <div class="brand" title="KAZE · 風">
+        <span class="brand-mark" id="brand-mark"></span>
+        <span class="brand-name k-wordmark">KAZE</span>
+      </div>
+      <div class="tabs" id="tabs" role="tablist" aria-label="Pestañas"></div>
+      <button class="icon-btn tab-new" id="tab-new" title="Nueva pestaña (Ctrl+T)" aria-label="Nueva pestaña">
+        <svg class="k-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+      </button>
+      <div class="tabstrip-space" id="drag-region" title="Arrastra para mover la ventana · doble clic para maximizar"></div>
+      <button class="workspace-chip" id="workspace-chip" title="Cambiar espacio de trabajo">
+        <span class="workspace-dot" id="workspace-dot">P</span>
+        <span id="workspace-label">Personal</span>
+        <svg class="k-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 9l4 4 4-4"/></svg>
+      </button>
+      <div class="window-controls">
+        <button class="win-btn" id="win-minimize" title="Minimizar" aria-label="Minimizar"><svg class="k-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 12h14"/></svg></button>
+        <button class="win-btn" id="win-maximize" title="Maximizar" aria-label="Maximizar"><svg class="k-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="5.5" y="5.5" width="13" height="13" rx="2.2"/></svg></button>
+        <button class="win-btn win-close" id="win-close" title="Cerrar" aria-label="Cerrar"><svg class="k-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
+      </div>
+    </div>
+    <div class="toolbar" id="toolbar">
+      <div class="nav-cluster glass-soft">
+        <button class="icon-btn" id="btn-back" title="Atrás (Alt+←)" aria-label="Atrás"><svg class="k-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <button class="icon-btn" id="btn-forward" title="Adelante (Alt+→)" aria-label="Adelante"><svg class="k-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>
+        <button class="icon-btn" id="btn-reload" title="Recargar (Ctrl+R)" aria-label="Recargar"><svg class="k-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.2 6.2"/><path d="M20 4v7h-7"/></svg></button>
+        <button class="icon-btn" id="btn-home" title="Inicio" aria-label="Inicio"><svg class="k-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11.5L12 4l9 7.5"/><path d="M5.5 10v9.5h13V10"/><path d="M9.8 19.5v-5.7h4.4v5.7"/></svg></button>
+      </div>
+      <div class="address-wrap glass" id="address-wrap">
+        <span class="address-scheme" id="address-scheme"></span>
+        <input class="address-input" id="address-input" placeholder="Busca o escribe una dirección" autocomplete="off" spellcheck="false" aria-label="Barra de direcciones">
+        <div class="address-meta">
+          <span class="zoom-chip hidden" id="zoom-chip">100%</span>
+          <span class="blocked-chip hidden" id="blocked-chip"></span>
+          <button class="icon-btn" id="btn-bookmark" title="Añadir a marcadores (Ctrl+D)" aria-label="Marcadores"><svg class="k-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.6l2.6 5.4 5.9.8-4.3 4.1 1.1 5.8L12 17l-5.3 2.7 1.1-5.8L3.5 9.8l5.9-.8L12 3.6z"/></svg></button>
+        </div>
+      </div>
+      <button class="tool-btn" id="air-quick-btn" title="Air · respirar, sonidos y boosts" aria-label="Air"><svg class="k-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M12 3.8v16.4M3.8 12h16.4M6.2 6.2l11.6 11.6M17.8 6.2L6.2 17.8"/><circle cx="12" cy="12" r="2.3" fill="currentColor" stroke="none"/></svg></button>
+      <button class="tool-btn" id="main-menu-btn" title="Menú de KAZE" aria-label="Menú"><svg class="k-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4.5 7h15M4.5 12h15M4.5 17h15"/></svg></button>
+    </div>
+  </header>
+
+  <div id="body-shell">
+    <aside id="sidebar-rail" class="glass" aria-label="Herramientas">
+      <div class="rail-scroll" id="rail-scroll"></div>
+    </aside>
+    <aside id="sidebar-panel" class="glass-strong hidden" aria-label="Panel lateral">
+      <div class="panel-head"></div>
+      <div class="panel-body" id="panel-body"></div>
+    </aside>
+    <main id="viewport">
+      <section id="internal-view"></section>
+      <div id="content-slot" aria-hidden="true"></div>
+    </main>
+  </div>
+</div>
+
+<div id="find-bar" class="find-bar glass-strong hidden">
+  <input id="find-input" placeholder="Buscar en la página…" autocomplete="off" spellcheck="false" aria-label="Buscar en la página">
+  <span class="find-count" id="find-count"></span>
+  <button class="icon-btn" id="find-prev" title="Anterior" aria-label="Anterior"><svg class="k-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 14.5L12 8.5l6 6"/></svg></button>
+  <button class="icon-btn" id="find-next" title="Siguiente" aria-label="Siguiente"><svg class="k-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9.5l6 6 6-6"/></svg></button>
+  <button class="icon-btn" id="find-close" title="Cerrar" aria-label="Cerrar"><svg class="k-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
+</div>
+<div id="address-overlay" class="address-overlay hidden"></div>
+<div id="modal-root" class="hidden"></div>
+<div id="toast-stack"></div>
+
+<script>/*__KAZE_JS__*/</script>
+</body>
+</html>

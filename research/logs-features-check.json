@@ -1,0 +1,120 @@
+{
+  "results": [
+    {
+      "name": "nota creada desde el panel",
+      "ok": true,
+      "detail": "Idea de prueba"
+    },
+    {
+      "name": "navegar example.com desde la barra de direcciones",
+      "ok": true,
+      "detail": "{\"url\":\"https://example.com/\",\"title\":\"Example Domain\",\"internal\":false,\"loading\":false,\"error\":null}"
+    },
+    {
+      "name": "título real de la página",
+      "ok": true,
+      "detail": "Example Domain"
+    },
+    {
+      "name": "marcador añadido con la estrella",
+      "ok": true,
+      "detail": "[\"https://example.com/\"]"
+    },
+    {
+      "name": "estrella activa en la barra",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "historial registra la visita",
+      "ok": true,
+      "detail": "[\"https://example.com/\"]"
+    },
+    {
+      "name": "buscar en la página (Find)",
+      "ok": true,
+      "detail": "Encontrado"
+    },
+    {
+      "name": "zoom +10%",
+      "ok": true,
+      "detail": "1.1"
+    },
+    {
+      "name": "captura de pantalla de la página (Snapshot)",
+      "ok": true,
+      "detail": "{\"path\":\"C:\\\\Users\\\\DAMSRIS NIBAL\\\\Pictures\\\\KAZE\\\\kaze-snapshot-1798428205313.png\"}"
+    },
+    {
+      "name": "respuesta IPC tras snapshot (no se bloquea el hilo)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Light Mute activa y responde",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Noise Mute activa y responde",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "nueva pestaña interna activa",
+      "ok": true,
+      "detail": "{\"id\":2,\"url\":\"kaze://start\"}"
+    },
+    {
+      "name": "fijar pestaña",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "cambiar a la primera pestaña",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "cerrar pestaña",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "pestaña privada creada",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "navegación en pestaña privada",
+      "ok": true,
+      "detail": "{\"url\":\"https://example.com/\",\"private\":true,\"loading\":false}"
+    },
+    {
+      "name": "añadir acceso rápido",
+      "ok": true,
+      "detail": "7"
+    },
+    {
+      "name": "quitar acceso rápido",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "ajuste greeting_name se aplica",
+      "ok": true,
+      "detail": "Buenas noches, Nibal."
+    },
+    {
+      "name": "exportar datos",
+      "ok": true,
+      "detail": "C:\\Users\\DAMSRIS NIBAL\\Downloads\\kaze-backup-1798428223280.json"
+    },
+    {
+      "name": "filtro de anuncios/rastreadores bloquea peticiones",
+      "ok": true,
+      "detail": "{\"blocked\":3,\"stats\":{\"blocked_ads\":2,\"blocked_trackers\":1,\"boosts_used\":0,\"pages_visited\":2},\"url\":\"file:///C:/Users/DAMSRIS%20NIBAL/Downloads/KAZE/research/adblock-test.html\",\"error\":null}"
+    }
+  ],
+  "when": "2026-12-28T03:23:47.257Z"
+}

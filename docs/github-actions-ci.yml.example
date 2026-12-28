@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Instalar Rust estable (MSVC)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - name: Cache de Cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
+
+      - name: Pruebas unitarias de Rust
+        run: cargo test --locked
+
+      - name: Comprobar sintaxis de la interfaz
+        shell: pwsh
+        run: |
+          Get-ChildItem ui -Filter *.js | ForEach-Object { node --check $_.FullName; if ($LASTEXITCODE -ne 0) { exit 1 } }
+
+      - name: Compilar release
+        run: cargo build --release --locked
+
+      - name: Subir artefacto
+        uses: actions/upload-artifact@v4
+        with:
+          name: kaze-windows-x64
+          path: target/release/kaze.exe

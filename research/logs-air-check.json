@@ -1,0 +1,135 @@
+{
+  "results": [
+    {
+      "name": "KazeAudio disponible",
+      "ok": true,
+      "detail": "true"
+    },
+    {
+      "name": "KazeBonsai disponible",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "patrón 4·7·8 seleccionado",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "duración 3 min seleccionada",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "respiración inicia y avanza",
+      "ok": true,
+      "detail": "{\"running\":true,\"remain\":179,\"phase\":\"Inhala\",\"count\":\"3\",\"timer\":\"02:59\"}"
+    },
+    {
+      "name": "respiración se detiene",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "modo grounding 5·4·3·2·1 se muestra",
+      "ok": true,
+      "detail": "Cosas que puedes ver"
+    },
+    {
+      "name": "grounding avanza de paso",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "panel Boosts con Head Cleanse",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Head Cleanse inicia (audio + UI)",
+      "ok": true,
+      "detail": "{\"ui\":true,\"audio\":true,\"time\":\"58 s\"}"
+    },
+    {
+      "name": "Head Cleanse se detiene",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "binaurales se activan",
+      "ok": true,
+      "detail": "{\"active\":true,\"hz\":6,\"base\":200,\"volume\":0.12}"
+    },
+    {
+      "name": "frecuencia binaural cambia a 10 Hz",
+      "ok": true,
+      "detail": "10"
+    },
+    {
+      "name": "binaurales se detienen",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Noise Mute activa",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Noise Mute desactiva",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Light Mute activa",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Light Mute desactiva",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "paisaje Lluvia suena",
+      "ok": true,
+      "detail": "{\"id\":\"rain\",\"playing\":true,\"volume\":0.55,\"remainingSeconds\":0}"
+    },
+    {
+      "name": "cambia a Viento",
+      "ok": true,
+      "detail": "wind"
+    },
+    {
+      "name": "temporizador 15 min",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "detener paisaje",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "editar nota",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "eliminar nota",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "crear pin",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "enviar a My Flow",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "when": "2026-12-28T03:47:54.679Z"
+}

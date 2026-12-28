@@ -1,0 +1,9 @@
+﻿PASS ┬À KAZE AI responde con endpoint local ┬À {"message":"Respuesta serena de KAZE AI."}
+PASS ┬À cabecera Authorization correcta ┬À Bearer test-key-123
+PASS ┬À modelo y mensajes enviados ┬À {"model":"kaze-test","roles":["system","user"]}
+PASS ┬À contexto de p├ígina incluido en el prompt
+PASS ┬À panel KAZE AI se renderiza ┬À 1200
+PASS ┬À conversaci├│n visible en el panel AI ┬À [{"cls":"ai-msg user","text":"┬┐Qu├® tal?"},{"cls":"ai-msg assistant","text":"Respuesta serena de KAZE AI."}]
+PASS ┬À sin clave API devuelve error claro ┬À ERR Error: A├▒ade tu clave API en Configuraci├│n ÔåÆ Privacidad y datos para usar KAZE AI.
+SUMMARY: 7/7 passed
+

@@ -1,0 +1,95 @@
+{
+  "results": [
+    {
+      "name": "atajo Ctrl+T abre pestaña",
+      "ok": true,
+      "detail": "2"
+    },
+    {
+      "name": "atajo Ctrl+W cierra pestaña",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "atajo Ctrl+L enfoca dirección",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Escape cierra overlay de dirección",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "atajo Ctrl+F abre buscar",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Escape cierra buscar",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "maximizar ventana",
+      "ok": true,
+      "detail": "{\"w0\":1284,\"w1\":1366,\"maximized\":true}"
+    },
+    {
+      "name": "restaurar ventana",
+      "ok": true,
+      "detail": "{\"w1\":1366,\"w2\":1284,\"maximized\":false}"
+    },
+    {
+      "name": "comando memory responde",
+      "ok": true,
+      "detail": "{\"memory\":{\"peak_mb\":25,\"private_mb\":4,\"working_set_mb\":19},\"tabs\":1,\"views\":0}"
+    },
+    {
+      "name": "comando trim_memory responde",
+      "ok": true,
+      "detail": "{\"views\":0,\"ws\":19}"
+    },
+    {
+      "name": "historial contiene example.com",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "marcador creado",
+      "ok": true,
+      "detail": "{\"created_at\":1798430021227,\"id\":8,\"title\":\"Example Domain\",\"url\":\"https://example.com/\"}"
+    },
+    {
+      "name": "marcador eliminado",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "entrada de historial eliminada",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "silenciar pestaña",
+      "ok": true,
+      "detail": "{\"muted\":true}"
+    },
+    {
+      "name": "duplicar pestaña",
+      "ok": true,
+      "detail": "2"
+    },
+    {
+      "name": "ajustes se guardan en kaze-data.json",
+      "ok": true,
+      "detail": "{\"name\":\"PruebaPersistencia\",\"accent\":\"moss\"}"
+    },
+    {
+      "name": "comando new_window responde",
+      "ok": true,
+      "detail": "true"
+    }
+  ],
+  "when": "2026-12-28T03:53:52.198Z"
+}

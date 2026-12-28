@@ -1,0 +1,29 @@
+/* KAZE · ajustes para ventanas medianas y pantallas compactas */
+@media (max-width: 1120px) {
+  .brand-name { display: none; }
+  .tab { min-width: 92px; flex-basis: 150px; max-width: 180px; }
+  .workspace-chip { max-width: 118px; }
+  .workspace-chip span:not(.workspace-dot) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .start-copy { width: min(460px, 58vw); }
+  .start-greeting { font-size: clamp(32px, 4.4vw, 44px); }
+  #internal-view { padding-right: 22px; }
+}
+
+@media (max-height: 690px) {
+  .rail-btn { width: 34px; height: 34px; }
+  .rail-scroll { gap: 2px; }
+  .start-quote { margin-top: 16px; }
+  .start-greeting { margin-top: 12px; margin-bottom: 7px; }
+  .start-date { margin-bottom: 16px; }
+  .quick-chips { margin: 12px 0 16px; }
+}
+
+@media (max-width: 960px) {
+  :root { --panel-w: 322px; }
+  body.sidebar-open { --content-left: 412px; }
+  .start-copy { width: min(410px, 56vw); }
+  .dial-grid { gap: 7px; }
+  .dial { padding: 0 8px; gap: 7px; }
+  .window-controls { margin-left: 0; }
+  .page-head { flex-wrap: wrap; align-items: flex-start; }
+}

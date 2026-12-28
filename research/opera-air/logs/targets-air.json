@@ -1,0 +1,42 @@
+﻿[ {
+   "description": "",
+   "devtoolsFrontendUrl": "https://chrome-devtools-frontend.appspot.com/serve_rev/@f26d35916422bec2c3e3f8447eb6ecd068c43095/inspector.html?ws=127.0.0.1:9333/devtools/page/A544664DD58C1B7B398727CEA98DBCEE",
+   "id": "A544664DD58C1B7B398727CEA98DBCEE",
+   "title": "",
+   "type": "page",
+   "url": "chrome://startpage/",
+   "webSocketDebuggerUrl": "ws://127.0.0.1:9333/devtools/page/A544664DD58C1B7B398727CEA98DBCEE"
+}, {
+   "description": "",
+   "devtoolsFrontendUrl": "https://chrome-devtools-frontend.appspot.com/serve_rev/@f26d35916422bec2c3e3f8447eb6ecd068c43095/inspector.html?ws=127.0.0.1:9333/devtools/page/A512D0CB748D448120CA58AA3877AEDA",
+   "id": "A512D0CB748D448120CA58AA3877AEDA",
+   "title": "",
+   "type": "page",
+   "url": "chrome://startpageshared/",
+   "webSocketDebuggerUrl": "ws://127.0.0.1:9333/devtools/page/A512D0CB748D448120CA58AA3877AEDA"
+}, {
+   "description": "",
+   "devtoolsFrontendUrl": "https://chrome-devtools-frontend.appspot.com/serve_rev/@f26d35916422bec2c3e3f8447eb6ecd068c43095/inspector.html?ws=127.0.0.1:9333/devtools/page/ED130A32B9436C1D52BBC870CD069ACF",
+   "id": "ED130A32B9436C1D52BBC870CD069ACF",
+   "title": "Address Bar Dropdown",
+   "type": "other",
+   "url": "chrome://address-bar-dropdown/",
+   "webSocketDebuggerUrl": "ws://127.0.0.1:9333/devtools/page/ED130A32B9436C1D52BBC870CD069ACF"
+}, {
+   "description": "",
+   "devtoolsFrontendUrl": "https://chrome-devtools-frontend.appspot.com/serve_rev/@f26d35916422bec2c3e3f8447eb6ecd068c43095/worker_app.html?ws=127.0.0.1:9333/devtools/page/143BFFDC14E93207F7AEF09C9BB688F6",
+   "id": "143BFFDC14E93207F7AEF09C9BB688F6",
+   "title": "Service Worker chrome-extension://bgpmiljelfnilfcfmoppijdkmccbccel/service-worker.js",
+   "type": "service_worker",
+   "url": "chrome-extension://bgpmiljelfnilfcfmoppijdkmccbccel/service-worker.js",
+   "webSocketDebuggerUrl": "ws://127.0.0.1:9333/devtools/page/143BFFDC14E93207F7AEF09C9BB688F6"
+}, {
+   "description": "",
+   "devtoolsFrontendUrl": "https://chrome-devtools-frontend.appspot.com/serve_rev/@f26d35916422bec2c3e3f8447eb6ecd068c43095/worker_app.html?ws=127.0.0.1:9333/devtools/page/516147FB2DA471F9F8CFFF1AC277DDC2",
+   "id": "516147FB2DA471F9F8CFFF1AC277DDC2",
+   "title": "Service Worker chrome-extension://ebongfbmlegepmkkdjlnlmdcmckedlal/worker.js",
+   "type": "service_worker",
+   "url": "chrome-extension://ebongfbmlegepmkkdjlnlmdcmckedlal/worker.js",
+   "webSocketDebuggerUrl": "ws://127.0.0.1:9333/devtools/page/516147FB2DA471F9F8CFFF1AC277DDC2"
+} ]
+

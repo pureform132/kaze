@@ -1,0 +1,25 @@
+# Rust build output
+/target/
+**/*.pdb
+**/*.ilk
+**/*.exp
+
+# Distribución local (el .exe se publica como asset de GitHub Releases)
+/dist/
+
+# Archivos temporales y de trabajo
+*.log
+!research/opera-air/logs/targets-*.json
+research/adblock-test.html
+node_modules/
+.DS_Store
+Thumbs.db
+
+# Extracciones locales de cadenas de Opera (texto propietario; se regeneran con scripts/extract_opera_strings.py)
+research/opera-air/strings/
+
+# Secretos y perfiles locales (nunca subir)
+kaze-data.json
+kaze.log
+*.key
+.env

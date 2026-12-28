@@ -1,0 +1,40 @@
+{
+  "results": [
+    {
+      "name": "KAZE AI responde con endpoint local",
+      "ok": true,
+      "detail": "{\"message\":\"Respuesta serena de KAZE AI.\"}"
+    },
+    {
+      "name": "cabecera Authorization correcta",
+      "ok": true,
+      "detail": "Bearer test-key-123"
+    },
+    {
+      "name": "modelo y mensajes enviados",
+      "ok": true,
+      "detail": "{\"model\":\"kaze-test\",\"roles\":[\"system\",\"user\"]}"
+    },
+    {
+      "name": "contexto de página incluido en el prompt",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "panel KAZE AI se renderiza",
+      "ok": true,
+      "detail": "1200"
+    },
+    {
+      "name": "conversación visible en el panel AI",
+      "ok": true,
+      "detail": "[{\"cls\":\"ai-msg user\",\"text\":\"¿Qué tal?\"},{\"cls\":\"ai-msg assistant\",\"text\":\"Respuesta serena de KAZE AI.\"}]"
+    },
+    {
+      "name": "sin clave API devuelve error claro",
+      "ok": true,
+      "detail": "ERR Error: Añade tu clave API en Configuración → Privacidad y datos para usar KAZE AI."
+    }
+  ],
+  "when": "2026-12-28T03:37:01.040Z"
+}

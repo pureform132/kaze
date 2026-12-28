@@ -1,0 +1,28 @@
+﻿PASS ┬À KazeAudio disponible ┬À true
+PASS ┬À KazeBonsai disponible
+PASS ┬À patr├│n 4┬À7┬À8 seleccionado
+PASS ┬À duraci├│n 3 min seleccionada
+FAIL ┬À respiraci├│n inicia y avanza ┬À {"running":true,"remain":171,"phase":"Ret├®n","count":"2","timer":"02:51"}
+PASS ┬À respiraci├│n se detiene
+PASS ┬À modo grounding 5┬À4┬À3┬À2┬À1 se muestra ┬À Cosas que puedes ver
+PASS ┬À grounding avanza de paso
+PASS ┬À panel Boosts con Head Cleanse
+PASS ┬À Head Cleanse inicia (audio + UI) ┬À {"ui":true,"audio":true,"time":"55 s"}
+PASS ┬À Head Cleanse se detiene
+PASS ┬À binaurales se activan ┬À {"active":true,"hz":6,"base":200,"volume":0.12}
+PASS ┬À frecuencia binaural cambia a 10 Hz ┬À 10
+PASS ┬À binaurales se detienen
+PASS ┬À Noise Mute activa
+PASS ┬À Noise Mute desactiva
+PASS ┬À Light Mute activa
+PASS ┬À Light Mute desactiva
+PASS ┬À paisaje Lluvia suena ┬À {"id":"rain","playing":true,"volume":0.55,"remainingSeconds":0}
+PASS ┬À cambia a Viento ┬À wind
+PASS ┬À temporizador 15 min
+PASS ┬À detener paisaje
+PASS ┬À editar nota
+PASS ┬À eliminar nota
+FAIL ┬À crear pin
+FAIL ┬À enviar a My Flow
+SUMMARY: 23/26 passed
+
