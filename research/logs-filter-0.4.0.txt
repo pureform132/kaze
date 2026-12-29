@@ -1,0 +1,1 @@
+{"env":{},"heavyOk":true,"heavyRuns":[2603,1990,2568],"heavyMs":1990,"adBlocked":4,"adTabError":null,"stats":{"blocked_ads":3,"blocked_trackers":1,"boosts_used":0,"pages_visited":4},"counters":{"filter_hits":582,"filters":1,"views":1},"testLines":[]}

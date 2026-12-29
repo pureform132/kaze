@@ -1,9 +1,9 @@
 /* KAZE · inicio, páginas internas y configuración completa */
 (function () {
   const Kaze = window.Kaze;
-  const SIDEBAR_ORDER = ['air', 'boosts', 'break', 'soundscapes', 'notes', 'bookmarks', 'history', 'downloads', 'pinboards', 'flow', 'ai', 'micro', 'import', 'extensions', 'settings'];
+  const SIDEBAR_ORDER = ['soundscapes', 'bookmarks', 'history', 'downloads', 'usage', 'pinned', 'extensions', 'micro', 'import', 'pinboards', 'flow', 'ai', 'settings'];
   Kaze.SIDEBAR_ORDER = SIDEBAR_ORDER;
-  const SIDEBAR_LABELS = { air: 'Air', boosts: 'Boosts', break: 'Tomar un respiro', soundscapes: 'Sonidos', notes: 'Notas', bookmarks: 'Marcadores', history: 'Historial', downloads: 'Descargas', pinboards: 'Tableros', flow: 'My Flow', ai: 'KAZE AI', micro: 'Micro-funciones', import: 'Importar datos', extensions: 'Extensiones', settings: 'Configuración' };
+  const SIDEBAR_LABELS = { soundscapes: 'Sonidos de fondo', bookmarks: 'Marcadores', history: 'Historial', downloads: 'Descargas', usage: 'Uso de KAZE', pinned: 'Sitios anclados', extensions: 'Extensiones', micro: 'Micro-funciones', import: 'Importar datos', pinboards: 'Tableros', flow: 'My Flow', ai: 'KAZE AI', settings: 'Configuración' };
 
   const QUOTES = [
     ['El viento no empuja al bonsái: le enseña a inclinarse.', 'Viento sereno'],
@@ -55,9 +55,9 @@
             <button class="search-go" type="submit" aria-label="Ir">${Kaze.icon('arrowUpRight', 18)}</button>
           </form>
           <div class="quick-chips">
-            <button class="quick-chip" data-open-panel="break">${Kaze.icon('break', 15)} Tomar un respiro</button>
-            <button class="quick-chip" data-open-panel="soundscapes">${Kaze.icon('soundscapes', 15)} Paisajes sonoros</button>
-            <button class="quick-chip" data-open-panel="notes">${Kaze.icon('notes', 15)} Nueva nota</button>
+            <button class="quick-chip" data-open-panel="soundscapes">${Kaze.icon('soundscapes', 15)} Sonidos de fondo</button>
+            <button class="quick-chip" data-start-action="pin-current">${Kaze.icon('pin', 15)} Anclar web actual</button>
+            <button class="quick-chip" data-open-panel="usage">${Kaze.icon('activity', 15)} Mi uso</button>
           </div>
           <div class="dials-head">
             <h2>Accesos rápidos</h2>
@@ -97,6 +97,10 @@
     const heroInput = document.getElementById('hero-search-input');
     if (heroInput) heroInput.addEventListener('keydown', (e) => { if (e.key === 'Escape') heroInput.blur(); });
     document.querySelectorAll('.start-page [data-open-panel]').forEach((b) => b.addEventListener('click', () => Kaze.openSidebar(b.getAttribute('data-open-panel'))));
+    document.querySelectorAll('.start-page [data-start-action]').forEach((b) => b.addEventListener('click', () => {
+      const act = b.getAttribute('data-start-action');
+      if (act === 'pin-current' && Kaze.pinCurrentSite) Kaze.pinCurrentSite();
+    }));
     document.querySelectorAll('#dial-grid .dial').forEach((el) => {
       el.addEventListener('click', (e) => {
         if (e.target.closest('[data-dial-del]')) return;
@@ -150,7 +154,7 @@
           <div class="engine-row"><span class="engine-key">Datos del usuario</span><span class="engine-val">${Kaze.esc(Kaze.state.paths.data_file || '')}</span></div>
           <div class="engine-row"><span class="engine-key">Licencia</span><span class="engine-val">MIT · código abierto</span></div>
         </div>
-        <p class="card-desc" style="margin-top:12px">KAZE se inspira en la calma y las pausas de Opera Air, pero su interfaz, su paleta semifría, su bonsái pixel art y su núcleo están escritos desde cero. No usa servidores de Opera, no incluye VPN propia ni servicios de suscripción.</p>
+        <p class="card-desc" style="margin-top:12px">KAZE es un navegador propio para Windows, pensado para equipos modestos: interfaz y núcleo en Rust, bonsái y monte Fuji pixel art, filtro nativo de anuncios y rastreadores, y datos que no salen de tu equipo. No usa servidores de terceros, no incluye VPN propia ni servicios de suscripción.</p>
         <div class="row wrap">
           <button class="btn btn-accent btn-sm" data-open-external="https://github.com/pureform132/kaze">${Kaze.icon('external', 14)} Repositorio en GitHub</button>
           <button class="btn btn-ghost btn-sm" data-open-folder="data">${Kaze.icon('folder', 14)} Carpeta de datos</button>
@@ -243,6 +247,7 @@
           ${controlToggle('show_bookmarks_bar', 'Barra de marcadores', 'Muestra tus marcadores debajo de la barra de direcciones, siempre a un clic.', s.show_bookmarks_bar)}
           ${controlSegmented('wind_level', 'Ventisca del bonsái', 'Intensidad del viento que mece el árbol y las partículas.', [[0, 'En calma'], [1, 'Brisa'], [2, 'Ventisca'], [3, 'Ventarrón']], s.wind_level)}
           ${controlToggle('bonsai', 'Bonsái de fondo', 'Escena pixel art animada como fondo del navegador.', s.bonsai !== false)}
+          ${controlToggle('fuji', 'Monte Fuji en la barra de pestañas', 'Animación pixel art con pinos meciéndose y nieve suave en el hueco libre de la barra superior. Se oculta sola cuando no hay espacio.', s.fuji !== false)}
           ${controlToggle('animations', 'Animaciones de la interfaz', 'Transiciones suaves en botones, paneles y fondos.', s.animations !== false)}
           ${controlToggle('tab_animations', 'Animaciones de pestañas', 'Las pestañas nuevas se deslizan, la activa late al cambiar y las cerradas se pliegan antes de desaparecer.', s.tab_animations !== false)}
           ${controlToggle('reduce_motion', 'Reducir movimiento', 'Desactiva todas las animaciones aunque el resto siga activado.', s.reduce_motion)}
@@ -271,8 +276,9 @@
           ${controlToggle('dnt', 'Do Not Track (DNT)', 'Añade la cabecera DNT: 1 a todas las peticiones web. Los sitios pueden ignorarla, pero muchos la respetan.', s.dnt !== false)}
           ${controlToggle('gpc', 'Global Privacy Control (GPC)', 'Añade Sec-GPC: 1 para comunicar formalmente tu elección de no ser rastreado. Es obligatorio en varias jurisdicciones.', s.gpc !== false)}
           ${controlToggle('https_only', 'Solo HTTPS', 'Actualiza las navegaciones http:// a https:// y bloquea recursos http:// (salvo localhost y redes locales) para evitar conexiones en claro.', s.https_only)}
-          ${controlToggle('clear_on_exit', 'Limpiar datos al cerrar', 'Al salir de KAZE borra caché, cookies y almacenamiento web del perfil. Conserva marcadores, notas, extensiones y contraseñas guardadas por ti.', s.clear_on_exit)}
-          <div class="setting-row"><div class="setting-info"><div class="setting-title">Borrar caché, cookies e historial ahora</div><div class="setting-desc">Borra el almacenamiento del perfil WebView2 y el historial de KAZE sin esperar a cerrar. No toca marcadores, notas, extensiones ni contraseñas. ${Kaze.esc(lastCleared)}</div></div><div class="setting-control"><button class="btn btn-ghost btn-sm" id="privacy-clear-now">${Kaze.icon('eraser', 14)} Borrar datos ahora</button></div></div>
+          ${controlToggle('clear_on_exit', 'Limpiar datos al cerrar', 'Al salir de KAZE borra caché, cookies y almacenamiento web del perfil. Conserva marcadores, sitios anclados, extensiones y contraseñas guardadas por ti.', s.clear_on_exit)}
+          ${controlToggle('usage_tracking', 'Estadísticas de uso locales', 'Mide tu tiempo en KAZE y por web (solo con la ventana en primer plano) para el panel «Uso de KAZE». Nunca registra pestañas privadas y no sale de tu equipo.', s.usage_tracking !== false)}
+          <div class="setting-row"><div class="setting-info"><div class="setting-title">Borrar caché, cookies e historial ahora</div><div class="setting-desc">Borra el almacenamiento del perfil WebView2, el historial y las estadísticas de uso de KAZE sin esperar a cerrar. No toca marcadores, extensiones ni contraseñas. ${Kaze.esc(lastCleared)}</div></div><div class="setting-control"><button class="btn btn-ghost btn-sm" id="privacy-clear-now">${Kaze.icon('eraser', 14)} Borrar datos ahora</button></div></div>
         </div>
         <div class="card">
           <div class="setting-group-title">Bloqueo nativo</div>
@@ -427,7 +433,7 @@
     });
     const clearNow = document.getElementById('privacy-clear-now');
     if (clearNow) clearNow.addEventListener('click', () => {
-      Kaze.confirm('¿Borrar caché, cookies e historial?', 'Se borran la caché, las cookies, el almacenamiento web y el historial de KAZE. Tus marcadores, notas, extensiones y contraseñas guardadas se conservan. Esta acción no se puede deshacer.', 'Borrar ahora', async () => {
+      Kaze.confirm('¿Borrar caché, cookies e historial?', 'Se borran la caché, las cookies, el almacenamiento web, el historial y las estadísticas de uso de KAZE. Tus marcadores, sitios anclados, extensiones y contraseñas guardadas se conservan. Esta acción no se puede deshacer.', 'Borrar ahora', async () => {
         try {
           const r = await Kaze.send('clear_browsing_data', {}, 90000);
           if (r && r.cleared) {
@@ -441,7 +447,7 @@
     });
     const reset = document.getElementById('settings-reset');
     if (reset) reset.addEventListener('click', () => {
-      Kaze.confirm('¿Restablecer la configuración?', 'Se restauran todos los ajustes a sus valores originales. Tus marcadores, notas, historial y descargas no se borran.', 'Restablecer ajustes', async () => {
+      Kaze.confirm('¿Restablecer la configuración?', 'Se restauran todos los ajustes a sus valores originales. Tus marcadores, sitios anclados, extensiones, historial y descargas no se borran.', 'Restablecer ajustes', async () => {
         await Kaze.send('settings_reset');
         Kaze.ui.settingsSection = 'look';
         Kaze.toast('Configuración restablecida', 'success');
@@ -495,7 +501,14 @@
         if (goStart) goStart.addEventListener('click', () => Kaze.navigate('kaze://start'));
         return;
       }
-      view.innerHTML = `<div class="external-placeholder"><div class="ep-card glass"><div style="display:grid;place-items:center;height:30px"><span class="spinner" style="color:var(--accent-strong)"></span></div><div class="ep-title">Cargando la página…</div><div class="ep-url">${Kaze.esc(tab ? tab.url : '')}</div><div class="ep-actions"><button class="btn btn-ghost btn-sm" id="ep-reload">${Kaze.icon('reload', 14)} Recargar</button><button class="btn btn-ghost btn-sm" id="ep-stop">${Kaze.icon('x', 14)} Volver al inicio</button></div></div></div>`;
+      // Solo se anima el spinner mientras la página carga de verdad: un spinner en
+      // bucle detrás del WebView2 de contenido mantiene ocupada a la GPU sin verse.
+      const loading = !!(tab && tab.loading);
+      const badge = loading
+        ? `<span class="spinner" style="color:var(--accent-strong)"></span>`
+        : Kaze.icon(tab && tab.error ? 'alert' : 'globe', 22);
+      const title = loading ? 'Cargando la página…' : (tab && tab.error ? 'No se pudo cargar la página' : (tab ? Kaze.tabTitle(tab) : 'Página web'));
+      view.innerHTML = `<div class="external-placeholder"><div class="ep-card glass"><div style="display:grid;place-items:center;height:30px">${badge}</div><div class="ep-title">${Kaze.esc(title)}</div><div class="ep-url">${Kaze.esc(tab ? tab.url : '')}</div><div class="ep-actions"><button class="btn btn-ghost btn-sm" id="ep-reload">${Kaze.icon('reload', 14)} Recargar</button><button class="btn btn-ghost btn-sm" id="ep-stop">${Kaze.icon('x', 14)} Volver al inicio</button></div></div></div>`;
       const r = document.getElementById('ep-reload');
       if (r) r.addEventListener('click', () => Kaze.send('nav', { action: 'reload' }));
       const s = document.getElementById('ep-stop');

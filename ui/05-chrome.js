@@ -3,18 +3,16 @@
   const Kaze = window.Kaze;
 
   Kaze.sidebarMeta = {
-    air: { title: 'Air', subtitle: 'Un poco de aire antes de seguir.', icon: 'air' },
-    boosts: { title: 'Boosts', subtitle: 'Ajustes suaves para tu atención.', icon: 'boosts' },
-    break: { title: 'Tomar un respiro', subtitle: 'Respira, suelta y vuelve con calma.', icon: 'break' },
-    soundscapes: { title: 'Paisajes sonoros', subtitle: 'Sonido sintetizado, sin descargas.', icon: 'soundscapes' },
-    notes: { title: 'Notas', subtitle: 'Ideas ligeras, siempre a mano.', icon: 'notes' },
+    soundscapes: { title: 'Sonidos de fondo', subtitle: 'Lluvia, viento, bosque… sintetizados en directo.', icon: 'soundscapes' },
     bookmarks: { title: 'Marcadores', subtitle: 'Los lugares a los que quieres volver.', icon: 'bookmarks' },
     history: { title: 'Historial', subtitle: 'Tu recorrido reciente por la web.', icon: 'history' },
     downloads: { title: 'Descargas', subtitle: 'Archivos guardados en tu equipo.', icon: 'downloads' },
     pinboards: { title: 'Tableros', subtitle: 'Recortes, enlaces y notas visuales.', icon: 'pinboards' },
     flow: { title: 'My Flow', subtitle: 'Un espacio para soltar enlaces y texto.', icon: 'flow' },
     ai: { title: 'KAZE AI', subtitle: 'Un asistente sereno, con tu propia clave.', icon: 'sparkles' },
-    micro: { title: 'Micro-funciones', subtitle: '30 gestos pequeños que cuidan tu día a día.', icon: 'sparkles' },
+    usage: { title: 'Uso de KAZE', subtitle: 'Tu tiempo en el navegador y las webs donde más estás.', icon: 'activity' },
+    pinned: { title: 'Sitios anclados', subtitle: 'Accesos fijos en el riel lateral.', icon: 'pin' },
+    micro: { title: 'Micro-funciones', subtitle: 'Gestos pequeños que hacen el día a día más cómodo.', icon: 'sparkles' },
     import: { title: 'Importar datos', subtitle: 'Historial, marcadores y extensiones de otros navegadores.', icon: 'import' },
     extensions: { title: 'Extensiones', subtitle: 'Instala y gestiona extensiones ligeras.', icon: 'puzzle' },
     menu: { title: 'Menú', subtitle: 'Todo KAZE, a un clic.', icon: 'menu' },
@@ -22,7 +20,7 @@
   };
 
   Kaze.routeIcon = function (route) {
-    return ({ start: 'home', settings: 'settings', about: 'wind', performance: 'cpu', history: 'history', bookmarks: 'bookmarks', downloads: 'downloads', notes: 'notes', pinboards: 'pinboards', flow: 'flow', air: 'air', boosts: 'boosts', break: 'break', soundscapes: 'soundscapes' })[route] || 'globe';
+    return ({ start: 'home', settings: 'settings', about: 'wind', performance: 'cpu', history: 'history', bookmarks: 'bookmarks', downloads: 'downloads', pinboards: 'pinboards', flow: 'flow', soundscapes: 'soundscapes', usage: 'activity', pinned: 'pin', micro: 'sparkles', import: 'import', extensions: 'puzzle' })[route] || 'globe';
   };
 
   Kaze.tabTitle = function (t) {
@@ -237,8 +235,17 @@
       blocked.innerHTML = `${Kaze.icon('shield', 12)} ${n}`;
       blocked.title = `${n} recurso(s) bloqueados en esta pestaña`;
     }
-    const airBtn = document.getElementById('air-quick-btn');
-    if (airBtn) airBtn.classList.toggle('is-active', Kaze.ui.sidebar === 'air');
+    const soundBtn = document.getElementById('air-quick-btn');
+    if (soundBtn) soundBtn.classList.toggle('is-active', Kaze.ui.sidebar === 'soundscapes');
+    const cwsBtn = document.getElementById('cws-install-btn');
+    if (cwsBtn) {
+      const cws = Kaze.cwsInfo ? Kaze.cwsInfo(tab) : null;
+      cwsBtn.classList.toggle('hidden', !cws);
+      cwsBtn.disabled = !!(Kaze.ui.cwsInstalling);
+      const cwsLabel = document.getElementById('cws-install-label');
+      if (cwsLabel) cwsLabel.textContent = Kaze.ui.cwsInstalling ? 'Instalando…' : 'Añadir a KAZE';
+      cwsBtn.title = cws ? 'Instalar esta extensión en KAZE (' + cws.id + ')' : 'Instalar en KAZE';
+    }
     const menuBtn = document.getElementById('main-menu-btn');
     if (menuBtn) menuBtn.classList.toggle('is-active', Kaze.ui.sidebar === 'menu');
     document.body.classList.toggle('is-private', isPrivate);
@@ -246,12 +253,21 @@
     if (maxBtn) maxBtn.innerHTML = Kaze.icon(Kaze.state.maximized ? 'restore' : 'maximize', 15);
   };
 
+  Kaze.railAllowed = ['soundscapes', 'bookmarks', 'history', 'downloads', 'pinboards', 'flow', 'ai', 'micro', 'import', 'extensions', 'usage', 'pinned', 'settings'];
+
   Kaze.railItems = function () {
-    const allowed = ['air', 'boosts', 'break', 'soundscapes', 'notes', 'bookmarks', 'history', 'downloads', 'pinboards', 'flow', 'ai', 'micro', 'import', 'extensions', 'settings'];
+    const allowed = Kaze.railAllowed;
     let items = Array.isArray(Kaze.state.settings.sidebar_items) ? Kaze.state.settings.sidebar_items.filter((x) => allowed.includes(x)) : allowed;
-    if (!items.length) items = ['air', 'notes', 'bookmarks', 'history', 'settings'];
+    if (!items.length) items = ['soundscapes', 'bookmarks', 'history', 'usage', 'settings'];
     return items;
   };
+
+  function railToolHtml(name) {
+    const meta = Kaze.sidebarMeta[name];
+    const title = meta ? meta.title : name;
+    const active = Kaze.ui.sidebar === name;
+    return `<button class="rail-btn ${active ? 'is-active' : ''}" data-panel="${name}" data-tip="${Kaze.esc(title)}" title="${Kaze.esc(title)}" aria-label="${Kaze.esc(title)}">${Kaze.icon(meta ? meta.icon : 'info', 18)}</button>`;
+  }
 
   Kaze.renderSidebar = function () {
     const rail = document.getElementById('rail-scroll');
@@ -259,11 +275,26 @@
     const body = document.getElementById('panel-body');
     if (!rail) return;
     const items = Kaze.railItems();
-    rail.innerHTML = items.map((name) => {
-      const meta = Kaze.sidebarMeta[name];
-      const active = Kaze.ui.sidebar === name;
-      return `<button class="rail-btn ${active ? 'is-active' : ''}" data-panel="${name}" data-tip="${Kaze.esc(meta ? meta.title : name)}" title="${Kaze.esc(meta ? meta.title : name)}" aria-label="${Kaze.esc(meta ? meta.title : name)}">${Kaze.icon(meta ? meta.icon : 'info', 18)}</button>`;
-    }).join('') + `<span class="rail-sep"></span><button class="rail-btn ${Kaze.ui.sidebar === 'menu' ? 'is-active' : ''}" data-panel="menu" data-tip="Menú" title="Menú" aria-label="Menú">${Kaze.icon('more', 18)}</button>`;
+    let railHtml = items.map(railToolHtml).join('');
+    // Sitios anclados: accesos directos permanentes en el riel.
+    const pinned = Array.isArray(Kaze.state.pinned_sites) ? Kaze.state.pinned_sites : [];
+    railHtml += `<span class="rail-sep"></span>`;
+    railHtml += pinned.slice(0, 40).map((p) => {
+      const title = p.title || Kaze.hostOf(p.url);
+      return `<button class="rail-btn rail-glyph-btn" data-rail-site="${Kaze.esc(p.url)}" data-tip="${Kaze.esc(title)}" title="${Kaze.esc(title)} · ${Kaze.esc(p.url)}" aria-label="${Kaze.esc(title)}"><span class="rail-glyph tone-${Kaze.toneFor(p.url)}">${Kaze.esc(Kaze.monogram(p.title, p.url))}</span></button>`;
+    }).join('');
+    railHtml += `<button class="rail-btn rail-add-btn ${Kaze.ui.sidebar === 'pinned' ? 'is-active' : ''}" data-panel="pinned" data-tip="Anclar una web" title="Anclar una web" aria-label="Anclar una web">${Kaze.icon('plus', 16)}</button>`;
+    // Extensiones activas: un botón por extensión en el riel.
+    const exts = (Array.isArray(Kaze.state.extensions) ? Kaze.state.extensions : []).filter((e) => e.enabled);
+    if (exts.length) {
+      railHtml += `<span class="rail-sep"></span>`;
+      railHtml += exts.slice(0, 16).map((e) => {
+        const title = e.name || 'Extensión';
+        return `<button class="rail-btn rail-glyph-btn" data-rail-ext="${Kaze.esc(e.id)}" data-tip="${Kaze.esc(title)}" title="${Kaze.esc(title)}" aria-label="${Kaze.esc(title)}"><span class="rail-glyph ext tone-${Kaze.esc(e.icon_color || 'ink')}">${Kaze.esc(e.icon_letter || 'E')}</span></button>`;
+      }).join('');
+    }
+    railHtml += `<span class="rail-sep"></span><button class="rail-btn ${Kaze.ui.sidebar === 'menu' ? 'is-active' : ''}" data-panel="menu" data-tip="Menú" title="Menú" aria-label="Menú">${Kaze.icon('more', 18)}</button>`;
+    rail.innerHTML = railHtml;
 
     if (!panel || !body) return;
     if (!Kaze.ui.sidebar) {

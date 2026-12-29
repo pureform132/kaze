@@ -1,6 +1,6 @@
-/* KAZE 0.3.0 · micro-funciones, extensiones ligeras, importación de datos,
-   paleta de comandos, animaciones de pestañas, aviso de pausa y arrastrar
-   enlaces sobre la barra de pestañas */
+/* KAZE · micro-funciones, extensiones ligeras, importación de datos,
+   paleta de comandos, animaciones de pestañas y arrastrar enlaces sobre
+   la barra de pestañas */
 (function () {
   const Kaze = window.Kaze;
   if (!Kaze) return;
@@ -9,7 +9,6 @@
     const ui = Kaze.ui;
     if (ui.microFilter == null) ui.microFilter = 'all';
     if (!ui.importState) ui.importState = { loading: false, scanned: false, browsers: [], sqlite: true, selected: null, history: true, bookmarks: true, extensions: true, running: false, error: '' };
-    if (!ui.breakReminder) ui.breakReminder = { timer: null, nextAt: 0, interval: 0, bannerTimer: null };
     if (ui.paletteOpen == null) ui.paletteOpen = false;
     if (ui.paletteIndex == null) ui.paletteIndex = 0;
     if (ui.paletteItems == null) ui.paletteItems = [];
@@ -41,22 +40,21 @@
     const ui = ensureV03Ui();
     const cat = microCatalog();
     if (!cat.items.length) {
-      body.innerHTML = `<div class="panel-card"><div class="panel-card-head"><div class="panel-card-icon">${Kaze.icon('sparkles', 16)}</div><h3 class="panel-card-title">Cargando catálogo…</h3></div><p class="panel-card-desc">Preparando las 30 micro-funciones de KAZE.</p></div>`;
+      body.innerHTML = `<div class="panel-card"><div class="panel-card-head"><div class="panel-card-icon">${Kaze.icon('sparkles', 16)}</div><h3 class="panel-card-title">Cargando catálogo…</h3></div><p class="panel-card-desc">Preparando las micro-funciones de KAZE.</p></div>`;
       refreshMicroCatalog().then(() => { if (Kaze.ui.sidebar === 'micro') Kaze.renderPanel(); });
       return;
     }
     const filter = ui.microFilter || 'all';
-    const cats = ['Bienestar', 'Pestañas', 'Privacidad'];
+    const cats = ['Sonido', 'Pestañas', 'Privacidad'];
     const items = cat.items.filter((it) => filter === 'all' || it.category === filter);
-    const settings = Kaze.state.settings || {};
     body.innerHTML = `
       <div class="micro-hero">
-        <div class="micro-hero-kicker">KAZE · 30 micro-funciones</div>
-        <div class="micro-hero-count"><b>${cat.implemented || 0}</b><span>/ ${cat.total || 30} implementadas</span></div>
-        <p class="micro-hero-text">Inspiradas en las pausas y el bienestar de Opera Air, con extras de pestañas y privacidad. Las que tienen interruptor se guardan en tu equipo; las demás abren su herramienta o ejecutan la acción al instante.</p>
+        <div class="micro-hero-kicker">KAZE · micro-funciones</div>
+        <div class="micro-hero-count"><b>${cat.implemented || 0}</b><span>/ ${cat.total || 0} implementadas</span></div>
+        <p class="micro-hero-text">Pequeños gestos que hacen el día a día más cómodo: sonido de fondo, pestañas y privacidad. Las que tienen interruptor se guardan en tu equipo; las demás abren su herramienta o ejecutan la acción al instante.</p>
       </div>
       <div class="micro-filters">
-        <button class="chip ${filter === 'all' ? 'active' : ''}" data-micro-filter="all">Todas · ${cat.total || 30}</button>
+        <button class="chip ${filter === 'all' ? 'active' : ''}" data-micro-filter="all">Todas · ${cat.total || 0}</button>
         ${cats.map((c) => `<button class="chip ${filter === c ? 'active' : ''}" data-micro-filter="${Kaze.esc(c)}">${Kaze.esc(c)} · ${(cat.categories && cat.categories[c]) || 0}</button>`).join('')}
       </div>
       <div class="micro-list">
@@ -68,15 +66,11 @@
           const actionHtml = it.action && it.action !== 'none'
             ? `<button class="btn btn-ghost btn-xs micro-action" data-micro-action="${Kaze.esc(it.action)}" data-micro-id="${Kaze.esc(it.id)}">${Kaze.esc(it.action_label || 'Abrir')}</button>`
             : '';
-          const extra = it.id === 'break_reminder'
-            ? `<div class="micro-interval"><label for="micro-break-interval">Cada</label><input class="field" id="micro-break-interval" type="number" min="5" max="120" step="5" value="${Math.max(5, Math.min(120, Number(settings.break_interval) || 30))}" data-micro-interval><span>min</span></div>`
-            : '';
           return `<div class="micro-card ${on ? 'is-on' : ''}" data-micro-id="${Kaze.esc(it.id)}">
             <div class="micro-num">${String(it.n || 0).padStart(2, '0')}</div>
             <div class="micro-main">
               <div class="micro-head"><span class="micro-name">${Kaze.esc(it.name)}</span><span class="micro-cat">${Kaze.esc(it.category)}</span></div>
               <p class="micro-desc">${Kaze.esc(it.description)}</p>
-              ${extra}
             </div>
             <div class="micro-side">${toggleHtml}${actionHtml}</div>
           </div>`;
@@ -95,14 +89,8 @@
         const res = await Kaze.send('micro_set', { id: id, enabled: next });
         if (res && Array.isArray(res.items)) Kaze.state.micro_functions = res;
         const cur = microCatalog().items.find((i) => i.id === id) || {};
-        if (id === 'focus_mode') {
-          Kaze.toast(next ? 'Modo enfoque activado: solo lo esencial.' : 'Modo enfoque desactivado.', 'info');
-          if (next) { Kaze.closeSidebar(); return; }
-        } else if (id === 'dnt_gpc') {
+        if (id === 'dnt_gpc') {
           Kaze.toast(next ? 'DNT y GPC activados en todas las peticiones.' : 'DNT y GPC desactivados.', 'info');
-        } else if (id === 'break_reminder') {
-          const iv = Math.max(5, Math.min(120, Number(Kaze.state.settings.break_interval) || 30));
-          Kaze.toast(next ? `Aviso de pausa activado: cada ${iv} minutos.` : 'Aviso de pausa desactivado.', 'info');
         } else {
           Kaze.toast((cur.name || 'Micro-función') + (next ? ' activada.' : ' desactivada.'), 'info');
         }
@@ -114,31 +102,10 @@
       if (Kaze.ui.sidebar === 'micro') Kaze.renderPanel();
     }));
     body.querySelectorAll('[data-micro-action]').forEach((b) => b.addEventListener('click', () => Kaze.runMicroAction(b.getAttribute('data-micro-action'), b.getAttribute('data-micro-id'))));
-    const interval = body.querySelector('[data-micro-interval]');
-    if (interval) interval.addEventListener('change', async () => {
-      let v = Math.round(Number(interval.value) || 30);
-      v = Math.max(5, Math.min(120, v));
-      interval.value = v;
-      try {
-        await Kaze.send('setting_set', { key: 'break_interval', value: v });
-        Kaze.toast('Aviso de pausa cada ' + v + ' minutos.', 'success');
-      } catch (e) { Kaze.toast(e.message, 'error'); }
-    });
-  };
-
-  Kaze.toggleFocusMode = async function () {
-    const cur = microCatalog().items.find((i) => i.id === 'focus_mode');
-    const next = cur ? !cur.enabled : !(Kaze.state.settings || {}).focus_mode;
-    try {
-      const res = await Kaze.send('micro_set', { id: 'focus_mode', enabled: next });
-      if (res && Array.isArray(res.items)) Kaze.state.micro_functions = res;
-      Kaze.toast(next ? 'Modo enfoque activado: solo lo esencial.' : 'Modo enfoque desactivado.', 'info');
-      if (next && Kaze.ui.sidebar) Kaze.closeSidebar();
-    } catch (e) { Kaze.toast(e.message, 'error'); }
   };
 
   Kaze.clearBrowsingDataNow = function () {
-    Kaze.confirm('¿Borrar caché, cookies e historial?', 'Se borran la caché, las cookies, el almacenamiento web y el historial de KAZE. Tus marcadores, notas, extensiones y contraseñas guardadas se conservan.', 'Borrar ahora', async () => {
+    Kaze.confirm('¿Borrar caché, cookies e historial?', 'Se borran la caché, las cookies, el almacenamiento web, el historial y las estadísticas de uso de KAZE. Tus marcadores, extensiones y contraseñas guardadas se conservan.', 'Borrar ahora', async () => {
       try {
         const r = await Kaze.send('clear_browsing_data', {}, 90000);
         if (r && r.cleared) {
@@ -169,21 +136,6 @@
     const cmd = a.slice(4);
     try {
       switch (cmd) {
-        case 'light_mute': {
-          const next = !Kaze.state.light_mute;
-          await Kaze.send('light_mute', { enabled: next });
-          Kaze.state.light_mute = next;
-          Kaze.toast(next ? 'Light Mute activado: luz atenuada.' : 'Light Mute desactivado.', 'info');
-          break;
-        }
-        case 'noise_mute': {
-          const next = !Kaze.state.noise_mute;
-          await Kaze.send('noise_mute', { enabled: next });
-          Kaze.state.noise_mute = next;
-          Kaze.toast(next ? 'Noise Mute activado: todo en silencio.' : 'Noise Mute desactivado.', 'info');
-          break;
-        }
-        case 'focus_mode': await Kaze.toggleFocusMode(); break;
         case 'sleep_tab': await Kaze.runMenuAction('sleep_tab'); break;
         case 'reopen_tab': await Kaze.send('tab_reopen'); break;
         case 'duplicate_tab':
@@ -249,6 +201,13 @@
     ensureV03Ui();
     const exts = Array.isArray(Kaze.state.extensions) ? Kaze.state.extensions : [];
     body.innerHTML = `
+      <div class="panel-card cws-card">
+        <div class="panel-card-head"><div class="panel-card-icon">${Kaze.icon('compass', 16)}</div><h3 class="panel-card-title">Chrome Web Store</h3></div>
+        <p class="panel-card-desc">Entra en la <b>Chrome Web Store</b> desde KAZE, abre la extensión que quieras y pulsa <b>«Añadir a KAZE»</b> en la barra de direcciones. También puedes pegar aquí el enlace de la extensión.</p>
+        <div class="row wrap">
+          <button class="btn btn-accent btn-sm" id="ext-open-cws">${Kaze.icon('external', 14)} Abrir Chrome Web Store</button>
+        </div>
+      </div>
       <div class="panel-card ext-install-card">
         <div class="panel-card-head"><div class="panel-card-icon">${Kaze.icon('puzzle', 16)}</div><h3 class="panel-card-title">Instalar extensión</h3></div>
         <p class="panel-card-desc">Pega un <b>ID o enlace de Chrome Web Store</b>, una URL directa a <b>.crx</b> o <b>.zip</b>, o la ruta de una carpeta desempaquetada. KAZE descarga el paquete, lee su <code>manifest.json</code> y ejecuta sus content scripts y su popup.</p>
@@ -261,12 +220,14 @@
       </div>
       <div class="panel-card ext-limits">
         <div class="panel-card-head"><div class="panel-card-icon">${Kaze.icon('info', 16)}</div><h3 class="panel-card-title">Compatibilidad real</h3></div>
-        <p class="panel-card-desc">El motor WebView2 (Chromium) no expone la API de extensiones de Chrome, así que KAZE implementa un subconjunto propio: <b>content scripts</b> (JS/CSS en páginas http/https), <b>popup</b> con un puente <code>chrome.*</code> básico (storage, runtime, tabs.create) y almacenamiento del popup aislado. <b>No</b> se ejecutan service workers/background, webRequest, declarativeNetRequest, nativeMessaging, alarms ni notifications; si una extensión depende de eso se indica en su tarjeta. Las pestañas privadas nunca ejecutan extensiones.</p>
+        <p class="panel-card-desc">El motor WebView2 (Chromium) no expone la API de extensiones de Chrome, así que KAZE implementa un subconjunto propio: <b>content scripts</b> (JS/CSS en páginas http/https), <b>popup</b> con un puente <code>chrome.*</code> básico (storage, runtime, i18n, tabs.create) y almacenamiento del popup aislado. <b>No</b> se ejecutan service workers/background, webRequest, declarativeNetRequest, nativeMessaging, alarms ni notifications; si una extensión depende de eso se indica en su tarjeta. Las pestañas privadas nunca ejecutan extensiones.</p>
       </div>
       <div class="panel-section-label">Instaladas · ${exts.length}</div>
       <div class="ext-list" id="ext-list">
         ${exts.length ? exts.map(extCardHtml).join('') : `<div class="empty-state">${Kaze.icon('puzzle', 26)}<div class="empty-state-title">Aún no hay extensiones</div><div class="empty-state-text">Instala una desde Chrome Web Store, un .crx/.zip o una carpeta local. También puedes importarlas desde otro navegador en «Importar datos».</div></div>`}
       </div>`;
+    const openCws = body.querySelector('#ext-open-cws');
+    if (openCws) openCws.addEventListener('click', () => Kaze.send('tab_new', { url: 'https://chromewebstore.google.com/', activate: true }).catch((e) => Kaze.toast(e.message, 'error')));
     const input = body.querySelector('#ext-install-input');
     const btn = body.querySelector('#ext-install-btn');
     const status = body.querySelector('#ext-install-status');
@@ -432,29 +393,6 @@
     }
   });
 
-  // Indicador para salir del modo enfoque desde la propia barra superior.
-  Kaze.syncFocusModeUi = function () {
-    const on = !!(Kaze.state.settings && Kaze.state.settings.focus_mode);
-    let chip = document.getElementById('focus-exit-chip');
-    if (!on) {
-      if (chip) chip.remove();
-      return;
-    }
-    if (!chip) {
-      chip = document.createElement('button');
-      chip.id = 'focus-exit-chip';
-      chip.className = 'focus-exit-btn';
-      chip.type = 'button';
-      chip.title = 'Salir del modo enfoque';
-      chip.innerHTML = `${Kaze.icon('target', 13)}<span>Salir de enfoque</span>`;
-      chip.addEventListener('click', () => Kaze.toggleFocusMode());
-      const strip = document.getElementById('tabstrip');
-      const anchor = document.getElementById('workspace-chip');
-      if (strip && anchor && anchor.parentNode === strip) strip.insertBefore(chip, anchor);
-      else if (strip) strip.appendChild(chip);
-    }
-  };
-
   // ------------------------------------------------------------------ IMPORTAR DATOS
   async function scanImportBrowsers() {
     const st = ensureV03Ui().importState;
@@ -578,7 +516,6 @@
 
   // ------------------------------------------------------------------ PALETA DE COMANDOS
   function paletteCommands() {
-    const s = Kaze.state.settings || {};
     const simple = (fn) => () => { try { const r = fn(); if (r && r.catch) r.catch((e) => Kaze.toast(e.message, 'error')); } catch (e) { Kaze.toast(e.message, 'error'); } };
     return [
       { title: 'Nueva pestaña', sub: 'Abrir kaze://start · Ctrl+T', icon: 'plus', run: simple(() => Kaze.send('tab_new', { url: 'kaze://start' })) },
@@ -588,19 +525,17 @@
       { title: 'Duplicar pestaña activa', sub: 'Copia en el mismo espacio de trabajo', icon: 'copy', run: simple(() => { const t = Kaze.activeTab(); if (t) return Kaze.send('tab_duplicate', { id: t.id }); }) },
       { title: 'Cerrar pestañas duplicadas', sub: 'Limpieza de pestañas', icon: 'eraser', run: simple(() => Kaze.runMicroAction('cmd:tab_cleanup')) },
       { title: 'Cambiar de espacio de trabajo', sub: 'Siguiente espacio disponible', icon: 'layers', run: simple(() => Kaze.cycleWorkspace()) },
-      { title: 'Micro-funciones (30)', sub: 'Bienestar, pestañas y privacidad', icon: 'sparkles', run: simple(() => openPanel('micro')) },
-      { title: 'Extensiones', sub: 'Instalar, activar y abrir popups', icon: 'puzzle', run: simple(() => openPanel('extensions')) },
+      { title: 'Anclar web actual en el riel', sub: 'Acceso rápido permanente', icon: 'pin', run: simple(() => { if (Kaze.pinCurrentSite) return Kaze.pinCurrentSite(); }) },
+      { title: 'Sitios anclados', sub: 'Gestionar accesos del riel lateral', icon: 'pin', run: simple(() => openPanel('pinned')) },
+      { title: 'Uso de KAZE', sub: 'Tu tiempo en el navegador y por web', icon: 'activity', run: simple(() => openPanel('usage')) },
+      { title: 'Micro-funciones', sub: 'Sonido, pestañas y privacidad', icon: 'sparkles', run: simple(() => openPanel('micro')) },
+      { title: 'Extensiones', sub: 'Instalar desde Chrome Web Store, activar y abrir popups', icon: 'puzzle', run: simple(() => openPanel('extensions')) },
+      { title: 'Abrir Chrome Web Store', sub: 'Instalar extensiones desde la tienda', icon: 'compass', run: simple(() => Kaze.send('tab_new', { url: 'https://chromewebstore.google.com/', activate: true })) },
       { title: 'Importar datos de otro navegador', sub: 'Historial, marcadores y extensiones', icon: 'import', run: simple(() => openPanel('import')) },
-      { title: 'Tomar un respiro', sub: 'Respiración guiada', icon: 'break', run: simple(() => openPanel('break')) },
-      { title: 'Paisajes sonoros', sub: 'Lluvia, viento, bosque, ruido marrón…', icon: 'soundscapes', run: simple(() => openPanel('soundscapes')) },
-      { title: 'Boosts', sub: 'Head Cleanse, binaurales, luz y ruido', icon: 'boosts', run: simple(() => openPanel('boosts')) },
-      { title: 'Notas', sub: 'Ideas ligeras, siempre a mano', icon: 'notes', run: simple(() => openPanel('notes')) },
+      { title: 'Sonidos de fondo', sub: 'Lluvia, viento, bosque, ruido marrón…', icon: 'soundscapes', run: simple(() => openPanel('soundscapes')) },
       { title: 'Marcadores', sub: 'Los lugares a los que quieres volver', icon: 'bookmarks', run: simple(() => openPanel('bookmarks')) },
       { title: 'Historial', sub: 'Tu recorrido reciente', icon: 'history', run: simple(() => openPanel('history')) },
       { title: 'Descargas', sub: 'Archivos guardados en tu equipo', icon: 'downloads', run: simple(() => openPanel('downloads')) },
-      { title: 'Modo enfoque', sub: s.focus_mode ? 'Activado · pulsa para salir' : 'Oculta el riel, silencia el audio, solo lo esencial', icon: 'target', run: simple(() => Kaze.toggleFocusMode()) },
-      { title: 'Silenciar todo (Noise Mute)', sub: 'Silencia pestañas y pausa vídeos o música', icon: 'volumeOff', run: simple(() => Kaze.runMicroAction('cmd:noise_mute')) },
-      { title: 'Atenuar luz (Light Mute)', sub: 'Baja brillo y saturación de la página', icon: 'sun', run: simple(() => Kaze.runMicroAction('cmd:light_mute')) },
       { title: 'Borrar caché, cookies e historial', sub: 'Limpieza inmediata del perfil', icon: 'eraser', run: simple(() => Kaze.clearBrowsingDataNow()) },
       { title: 'Configuración', sub: 'Apariencia, privacidad, rendimiento…', icon: 'settings', run: simple(() => { Kaze.closeSidebar(); return Kaze.goInternal('settings'); }) },
       { title: 'Configuración · Privacidad', sub: 'DNT, GPC, Solo HTTPS, limpieza…', icon: 'shield', run: simple(() => Kaze.runMicroAction('settings:privacy')) },
@@ -741,69 +676,6 @@
     const input = document.getElementById('palette-input');
     if (input) input.blur();
     Kaze.syncContentVisibility();
-  };
-
-  // ------------------------------------------------------------------ AVISO DE PAUSA
-  function hideBreakBanner() {
-    const el = document.getElementById('break-banner');
-    if (el) el.remove();
-    document.body.classList.remove('break-banner-open');
-    const br = ensureV03Ui().breakReminder;
-    if (br.bannerTimer) { clearTimeout(br.bannerTimer); br.bannerTimer = null; }
-  }
-
-  Kaze.hideBreakReminder = hideBreakBanner;
-
-  Kaze.showBreakReminder = function () {
-    const ui = ensureV03Ui();
-    const br = ui.breakReminder;
-    hideBreakBanner();
-    const el = document.createElement('div');
-    el.id = 'break-banner';
-    el.className = 'break-banner glass-strong';
-    el.setAttribute('role', 'status');
-    el.innerHTML = `<span class="break-banner-icon">${Kaze.icon('break', 18)}</span>
-      <div class="break-banner-text"><b>Es un buen momento para un respiro</b><span>Llevas un rato frente a la pantalla. Respira con KAZE durante un minuto.</span></div>
-      <div class="break-banner-actions">
-        <button class="btn btn-accent btn-xs" id="break-banner-go">${Kaze.icon('break', 12)} Respirar</button>
-        <button class="btn btn-ghost btn-xs" id="break-banner-later">Luego</button>
-      </div>`;
-    document.body.appendChild(el);
-    document.body.classList.add('break-banner-open');
-    const go = el.querySelector('#break-banner-go');
-    if (go) go.addEventListener('click', () => { hideBreakBanner(); openPanel('break'); });
-    const later = el.querySelector('#break-banner-later');
-    if (later) later.addEventListener('click', () => hideBreakBanner());
-    br.bannerTimer = setTimeout(() => hideBreakBanner(), 25000);
-  };
-
-  Kaze.syncBreakReminder = function () {
-    const ui = ensureV03Ui();
-    const s = Kaze.state.settings || {};
-    const br = ui.breakReminder;
-    if (!s.break_reminder) {
-      if (br.timer) { clearInterval(br.timer); br.timer = null; }
-      br.nextAt = 0; br.interval = 0;
-      hideBreakBanner();
-      return;
-    }
-    const interval = Math.max(5, Math.min(120, Number(s.break_interval) || 30));
-    if (!br.timer) {
-      br.interval = interval;
-      br.nextAt = Date.now() + interval * 60000;
-      br.timer = setInterval(() => {
-        const cur = Kaze.state.settings || {};
-        if (!cur.break_reminder) { Kaze.syncBreakReminder(); return; }
-        if (Date.now() >= br.nextAt) {
-          br.nextAt = Date.now() + Math.max(5, Math.min(120, Number(cur.break_interval) || 30)) * 60000;
-          Kaze.showBreakReminder();
-        }
-      }, 15000);
-    } else if (br.interval !== interval) {
-      br.interval = interval;
-      br.nextAt = Date.now() + interval * 60000;
-    }
-    if (!br.nextAt || br.nextAt - Date.now() > interval * 60000 + 5000) br.nextAt = Date.now() + interval * 60000;
   };
 
   // ------------------------------------------------------------------ ARRASTRAR ENLACES A LA BARRA DE PESTAÑAS

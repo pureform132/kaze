@@ -1,0 +1,254 @@
+{
+  "exe": "C:\\Users\\DAMSRIS NIBAL\\Downloads\\KAZE\\dist\\KAZE.exe",
+  "when": "2026-12-29T05:16:15.543Z",
+  "metrics": {
+    "startup_ms": 4334,
+    "local_page_ms": 4259,
+    "wake_ms": 3554,
+    "restart_ms": 9388
+  },
+  "passed": 48,
+  "total": 48,
+  "results": [
+    {
+      "name": "Arranque: la interfaz está lista",
+      "ok": true,
+      "detail": "4334 ms"
+    },
+    {
+      "name": "Primer inicio abre la portada de KAZE",
+      "ok": true,
+      "detail": "kaze://start"
+    },
+    {
+      "name": "Sin franja superior: el fondo cubre el 100% de la ventana",
+      "ok": true,
+      "detail": "{\"top\":0,\"left\":0,\"w\":1284,\"h\":676,\"iw\":1284,\"ih\":676}"
+    },
+    {
+      "name": "Buscar desde la barra de direcciones abre la búsqueda",
+      "ok": true,
+      "detail": "http://127.0.0.1:53067/search?q=bonsai+viento"
+    },
+    {
+      "name": "La página de búsqueda se dibuja de verdad en el WebView de contenido",
+      "ok": true,
+      "detail": "Resultados para bonsai viento"
+    },
+    {
+      "name": "Nueva pestaña + URL directa carga el artículo",
+      "ok": true,
+      "detail": "4259 ms · http://127.0.0.1:53067/article"
+    },
+    {
+      "name": "El contenido real del artículo está cargado en el motor",
+      "ok": true,
+      "detail": "Artículo KAZE"
+    },
+    {
+      "name": "Monte Fuji pixel art está en la barra de pestañas y se anima",
+      "ok": true,
+      "detail": "{\"w\":493,\"h\":34,\"frames\":\"69→75\"}"
+    },
+    {
+      "name": "Buscar en la página encuentra el texto y deja visible la página justo bajo la barra (sin hueco de 104 px)",
+      "ok": true,
+      "detail": "{\"top\":154,\"shellTop\":104,\"open\":true}"
+    },
+    {
+      "name": "Hover en la pestaña muestra la RAM real consumida",
+      "ok": true,
+      "detail": "Artículo KAZE | RAM | 66.2 MB | Dormir · {\"bytes\":69365760,\"live\":true,\"mb\":66.2,\"private_bytes\":28659712,\"private_mb\":27.3,\"processes\":1,\"sleeping\":false}"
+    },
+    {
+      "name": "La pestaña activa consume memoria de renderizador > 0",
+      "ok": true,
+      "detail": "{\"bytes\":69365760,\"live\":true,\"mb\":66.2,\"private_bytes\":28659712,\"private_mb\":27.3,\"processes\":1,\"sleeping\":false}"
+    },
+    {
+      "name": "Con dos pestañas vivas (modo Equilibrado), la RAM se mide por separado en cada una",
+      "ok": true,
+      "detail": "[{\"id\":\"1\",\"mb\":48.8,\"processes\":1},{\"id\":\"2\",\"mb\":66.2,\"processes\":1}]"
+    },
+    {
+      "name": "Dormir libera la vista y la RAM de la pestaña",
+      "ok": true,
+      "detail": "bytes=0 live=false"
+    },
+    {
+      "name": "La pestaña dormida sigue abierta (no se cierra ni pierde título/URL)",
+      "ok": true,
+      "detail": "title=Artículo KAZE"
+    },
+    {
+      "name": "El hover refleja el estado dormido y 0 MB",
+      "ok": true,
+      "detail": "Artículo KAZE | Dormida | 0 MB | · RAM liberada | Reanudar"
+    },
+    {
+      "name": "La pestaña activa dormida muestra la pantalla de reposo",
+      "ok": true,
+      "detail": "Pestaña en reposo | Artículo KAZE | http://127.0.0.1:53067/article | 0 MB | en uso | Scroll guardado | Vídeo en | 0:05 | Reanudar pestaña | Ir al inicio |  | Se"
+    },
+    {
+      "name": "Reanudar recarga la página y vuelve a consumir RAM real",
+      "ok": true,
+      "detail": "3554 ms · {\"bytes\":72744960,\"live\":true,\"mb\":69.4,\"private_bytes\":31248384,\"private_mb\":29.8,\"processes\":1,\"sleeping\":false}"
+    },
+    {
+      "name": "Reanudar restaura el scroll",
+      "ok": true,
+      "detail": "antes=700 después=700"
+    },
+    {
+      "name": "Reanudar restaura los campos de formulario",
+      "ok": true,
+      "detail": "{\"note\":\"recordar esto\",\"draft\":\"borrador guardado\"}"
+    },
+    {
+      "name": "Reanudar restaura la posición del vídeo",
+      "ok": true,
+      "detail": "antes=5.20s después=5.20s"
+    },
+    {
+      "name": "Enlace en la misma pestaña + Atrás + Adelante",
+      "ok": true,
+      "detail": "{\"secondOk\":true,\"backOk\":true,\"fwdOk\":true}"
+    },
+    {
+      "name": "Recargar mantiene la página",
+      "ok": true,
+      "detail": "http://127.0.0.1:53067/second"
+    },
+    {
+      "name": "Estrella: añade la página actual a marcadores",
+      "ok": true,
+      "detail": "[\"http://127.0.0.1:53067/second\"]"
+    },
+    {
+      "name": "Ajuste «Barra de marcadores» se activa desde Configuración y muestra el marcador",
+      "ok": true,
+      "detail": "S\nSegunda parada"
+    },
+    {
+      "name": "Clic en la barra de marcadores navega al marcador",
+      "ok": true,
+      "detail": "http://127.0.0.1:53067/second"
+    },
+    {
+      "name": "Panel Historial lista las visitas reales",
+      "ok": true,
+      "detail": "entradas=6"
+    },
+    {
+      "name": "Anclar la web actual en el riel lateral",
+      "ok": true,
+      "detail": "[\"Segunda parada|http://127.0.0.1:53067/second\"]"
+    },
+    {
+      "name": "Menú: fijar, silenciar y duplicar pestaña",
+      "ok": true,
+      "detail": "pinned=true muted=true duplicada=4"
+    },
+    {
+      "name": "Cerrar pestaña la elimina de la tira",
+      "ok": true,
+      "detail": "pestañas=3"
+    },
+    {
+      "name": "Popup de acceso (window.open con tamaño) conserva window.opener y responde al mensaje",
+      "ok": true,
+      "detail": "popup=opener-ok|true main=oauth-ok"
+    },
+    {
+      "name": "target=_blank abre una nueva pestaña de KAZE",
+      "ok": true,
+      "detail": "pestañas=5"
+    },
+    {
+      "name": "Iniciar sesión en un formulario real (POST + cookie)",
+      "ok": true,
+      "detail": "Sesión iniciada, demo"
+    },
+    {
+      "name": "Descarga desde un enlace del sitio",
+      "ok": true,
+      "detail": "kaze-manual-kaze-my894d5f.txt · 41/41 bytes"
+    },
+    {
+      "name": "Pestaña privada navega e inicia sesión de forma aislada",
+      "ok": true,
+      "detail": "Sesión iniciada, demo"
+    },
+    {
+      "name": "Se puede dormir una pestaña y sigue en la lista antes de cerrar",
+      "ok": true,
+      "detail": "id=10"
+    },
+    {
+      "name": "Sin excepciones JavaScript durante la primera sesión",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "kaze-data.json se guarda en disco",
+      "ok": true,
+      "detail": "C:\\Users\\DAMSRIS NIBAL\\AppData\\Local\\Temp\\kaze-manual-my894d5f\\Roaming\\KAZE\\kaze-data.json"
+    },
+    {
+      "name": "Se guardaron sitios anclados, marcadores, historial y ajustes",
+      "ok": true,
+      "detail": "anclados=1 marcadores=1 historial=12"
+    },
+    {
+      "name": "La sesión guarda las pestañas, la activa y la dormida",
+      "ok": true,
+      "detail": "session_tabs=7"
+    },
+    {
+      "name": "Las pestañas privadas no se guardan en la sesión",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Segundo arranque: la interfaz está lista",
+      "ok": true,
+      "detail": "9388 ms"
+    },
+    {
+      "name": "Se restauran las pestañas y la activa anterior",
+      "ok": true,
+      "detail": "pestañas=7 activa=http://127.0.0.1:53067/article"
+    },
+    {
+      "name": "Se restauran sitio anclado, marcador, historial y ajustes",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Una pestaña dormida sigue dormida tras reiniciar y despierta al pulsarla",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "La sesión iniciada (cookie) sobrevive al cierre y reapertura",
+      "ok": true,
+      "detail": "Sesión iniciada, demo"
+    },
+    {
+      "name": "Google: búsqueda real desde la barra de direcciones",
+      "ok": true,
+      "detail": "https://www.google.com/search?q=navegador+kaze+rust&sei=-kEza7XENsm3wN4P58LPyQI · navegador kaze rust - Buscar con Google · texto=478"
+    },
+    {
+      "name": "YouTube: la página real carga y se renderiza",
+      "ok": true,
+      "detail": "https://www.youtube.com/ · YouTube · error=ninguno · texto=126 · {\"href\":\"https://www.youtube.com/\",\"ready\":\"complete\",\"inner\":126,\"text\":64168,\"vis\":\"visible\"}"
+    },
+    {
+      "name": "Sin excepciones JavaScript durante la segunda sesión",
+      "ok": true,
+      "detail": "[]"
+    }
+  ]
+}

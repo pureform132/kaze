@@ -37,7 +37,8 @@
         Kaze.state.active_tab = msg.active_tab;
         if (msg.active_workspace) Kaze.state.active_workspace = msg.active_workspace;
         const newTab = Kaze.state.tabs.find((t) => t.id === msg.active_tab) || null;
-        const viewKey = (t) => (t ? (t.internal ? 'internal:' + t.url : (t.sleeping ? 'sleep:' : 'web:') + t.url) : null);
+        // Incluye el estado de carga para quitar el spinner del marcador en cuanto la página termina.
+        const viewKey = (t) => (t ? (t.internal ? 'internal:' + t.url : (t.sleeping ? 'sleep:' : 'web:') + t.url + (t.loading ? ':loading' : '')) : null);
         const prevView = viewKey(prevTab);
         const newView = viewKey(newTab);
         const tabChanged = prevActive !== msg.active_tab;
@@ -89,10 +90,6 @@
         Kaze.state.downloads = msg.downloads || [];
         if (Kaze.ui.sidebar === 'downloads') Kaze.renderPanel();
         break;
-      case 'notes':
-        Kaze.state.notes = msg.notes || [];
-        if (Kaze.ui.sidebar === 'notes') Kaze.renderPanel();
-        break;
       case 'pins':
         Kaze.state.pins = msg.pins || [];
         if (Kaze.ui.sidebar === 'pinboards') Kaze.renderPanel();
@@ -112,11 +109,12 @@
         break;
       case 'stats':
         Kaze.state.stats = msg.stats || {};
-        if (Kaze.ui.sidebar === 'air') Kaze.renderPanel();
         break;
       case 'extensions':
         Kaze.state.extensions = msg.extensions || [];
-        if (Kaze.ui.sidebar === 'extensions') Kaze.renderPanel();
+        // El riel muestra las extensiones activas: se redibuja junto con el panel.
+        if (Kaze.renderSidebar) Kaze.renderSidebar();
+        else if (Kaze.ui.sidebar === 'extensions') Kaze.renderPanel();
         break;
       case 'imports':
         Kaze.state.imports = msg.imports || [];
@@ -126,6 +124,14 @@
         Kaze.state.micro_functions = msg.micro_functions || Kaze.state.micro_functions;
         if (Kaze.ui.sidebar === 'micro') Kaze.renderPanel();
         if (Kaze.ui.paletteOpen && Kaze.renderCommandPalette) Kaze.renderCommandPalette();
+        break;
+      case 'pinned_sites':
+        Kaze.state.pinned_sites = msg.pinned_sites || [];
+        if (Kaze.renderSidebar) Kaze.renderSidebar();
+        break;
+      case 'usage':
+        Kaze.state.usage = msg.usage || { total_seconds: 0, today_key: '', today_seconds: 0, sites: [], days: [] };
+        if (Kaze.ui.sidebar === 'usage') Kaze.renderPanel();
         break;
       case 'toast':
         Kaze.toast(msg.message || '', msg.kind || 'info');
@@ -191,8 +197,10 @@
     document.getElementById('btn-reload').addEventListener('click', () => Kaze.navAction('reload'));
     document.getElementById('btn-home').addEventListener('click', () => Kaze.navAction('home'));
     document.getElementById('btn-bookmark').addEventListener('click', () => Kaze.toggleBookmark());
-    document.getElementById('air-quick-btn').addEventListener('click', () => Kaze.openSidebar('air'));
+    document.getElementById('air-quick-btn').addEventListener('click', () => Kaze.openSidebar('soundscapes'));
     document.getElementById('main-menu-btn').addEventListener('click', () => Kaze.openSidebar('menu'));
+    const cwsInstallBtn = document.getElementById('cws-install-btn');
+    if (cwsInstallBtn) cwsInstallBtn.addEventListener('click', () => { if (Kaze.installFromStorePage) Kaze.installFromStorePage(); });
 
     Kaze.bindAddressInput();
     Kaze.bindFindBar();
@@ -201,6 +209,20 @@
 
     // Riel y panel
     document.getElementById('rail-scroll').addEventListener('click', (e) => {
+      const site = e.target.closest('[data-rail-site]');
+      if (site) {
+        const url = site.getAttribute('data-rail-site');
+        if (url) Kaze.send('tab_new', { url: url, activate: true }).catch((err) => Kaze.toast(err.message, 'error'));
+        return;
+      }
+      const ext = e.target.closest('[data-rail-ext]');
+      if (ext) {
+        const id = ext.getAttribute('data-rail-ext');
+        const info = (Kaze.state.extensions || []).find((x) => x.id === id);
+        if (info && !info.has_popup) { Kaze.toast('«' + (info.name || 'Extensión') + '» no tiene popup: sus content scripts se ejecutan solos en las páginas.', 'info'); return; }
+        if (Kaze.openExtensionPopup) Kaze.openExtensionPopup(id);
+        return;
+      }
       const btn = e.target.closest('[data-panel]');
       if (btn) Kaze.openSidebar(btn.getAttribute('data-panel'));
     });
@@ -220,6 +242,9 @@
   function mountBonsai() {
     if (window.KazeBonsai) {
       try { window.KazeBonsai.mount(document.getElementById('bonsai-canvas')); } catch (e) { console.warn('Bonsái no disponible', e); }
+    }
+    if (Kaze.mountFuji) {
+      try { Kaze.mountFuji(); } catch (e) { console.warn('Monte Fuji no disponible', e); }
     }
   }
 

@@ -638,6 +638,7 @@ fn build_extension(
             }
             let exclude_matches = string_array(entry.get("exclude_matches"));
             let run_at = entry.get("run_at").and_then(|v| v.as_str()).unwrap_or("document_idle").to_string();
+            let all_frames = entry.get("all_frames").and_then(|v| v.as_bool()).unwrap_or(false);
             let mut js = Vec::new();
             for file in string_array(entry.get("js")) {
                 if let Some(rel) = normalize_rel(&file) {
@@ -661,7 +662,7 @@ fn build_extension(
             if js.is_empty() && css.is_empty() {
                 continue;
             }
-            content_scripts.push(ContentScript { matches, exclude_matches, js, css, run_at });
+            content_scripts.push(ContentScript { matches, exclude_matches, js, css, run_at, all_frames });
         }
     }
 
@@ -872,6 +873,7 @@ pub fn build_content_bundle(exts: &[InstalledExtension]) -> String {
                 "block": block_index,
                 "name": ext.name,
                 "runAt": run_at,
+                "allFrames": cs.all_frames,
                 "includes": cs.matches,
                 "excludes": cs.exclude_matches,
                 "css": cs.css,
@@ -999,9 +1001,14 @@ pub fn build_content_bundle(exts: &[InstalledExtension]) -> String {
     var url = '';
     try {{ url = String(location.href).split('#')[0]; }} catch (e) {{ return; }}
     if (!/^(https?|file|ftp):/i.test(url)) return;
+    var isTop = true;
+    try {{ isTop = window.top === window; }} catch (e) {{ isTop = false; }}
     for (var i = 0; i < EXTS.length; i++) {{
       var ext = EXTS[i];
       if (ext.runAt !== phase) continue;
+      // Como en Chrome, por defecto el content script solo corre en el marco principal
+      // (salvo all_frames: true en el manifest).
+      if (!isTop && ext.allFrames !== true) continue;
       try {{
         if (matchesAny(ext.includes, url) && !matchesAny(ext.excludes, url)) runExt(ext, i);
       }} catch (e) {{}}
@@ -1146,6 +1153,7 @@ mod tests {
                 js: vec!["console.log(1)".into()],
                 css: vec![],
                 run_at: "document_idle".into(),
+                all_frames: false,
             }],
             compatible: true,
             enabled: true,

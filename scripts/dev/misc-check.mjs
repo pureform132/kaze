@@ -34,17 +34,17 @@ await key('w', 'KeyW', 87, 2);
 await waitFor(`!Kaze.state.tabs.some(t=>t.id===${activeId})`, 5000);
 check('atajo Ctrl+W cierra pestaña', (await evalv(`!Kaze.state.tabs.some(t=>t.id===${activeId})`)) === true, '');
 await key('l', 'KeyL', 76, 2);
-await wait(350);
-check('atajo Ctrl+L enfoca dirección', (await evalv(`Kaze.ui.addressOpen === true && document.activeElement === document.getElementById('address-input')`)) === true, '');
+const addressOpened = await waitFor(`Kaze.ui.addressOpen === true && document.activeElement === document.getElementById('address-input')`, 4000);
+check('atajo Ctrl+L enfoca dirección', addressOpened === true, `open=${await evalv(`Kaze.ui.addressOpen`)} active=${await evalv(`document.activeElement ? document.activeElement.id : ''`)}`);
 await key('Escape', 'Escape', 27, 0);
-await wait(350);
-check('Escape cierra overlay de dirección', (await evalv(`Kaze.ui.addressOpen === false`)) === true, '');
+const addressClosed = await waitFor(`Kaze.ui.addressOpen === false`, 4000);
+check('Escape cierra overlay de dirección', addressClosed === true, '');
 await key('f', 'KeyF', 70, 2);
-await wait(350);
-check('atajo Ctrl+F abre buscar', (await evalv(`Kaze.ui.findOpen === true && !document.getElementById('find-bar').classList.contains('hidden')`)) === true, '');
+const findOpened = await waitFor(`Kaze.ui.findOpen === true && !document.getElementById('find-bar').classList.contains('hidden')`, 4000);
+check('atajo Ctrl+F abre buscar', findOpened === true, '');
 await key('Escape', 'Escape', 27, 0);
-await wait(300);
-check('Escape cierra buscar', (await evalv(`Kaze.ui.findOpen === false`)) === true, '');
+const findClosed = await waitFor(`Kaze.ui.findOpen === false`, 4000);
+check('Escape cierra buscar', findClosed === true, '');
 
 // --- Maximize / restore
 const w0 = await evalv(`innerWidth`);

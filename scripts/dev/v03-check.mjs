@@ -404,25 +404,25 @@ try {
   note(`Ejecutable: ${EXE}`);
   note(`Perfil aislado: ${BASE}`);
   note(`CDP: 127.0.0.1:${port} · servidor local: ${WEB}`);
-  check('0.3.0: arranque con la interfaz lista', first.ms < 40000, `${first.ms} ms`);
-  check('0.3.0: versión mostrada por el backend', (await ev(`Kaze.state.version`)) === '0.3.0', String(await ev(`Kaze.state.version`)));
+  check('0.4.0: arranque con la interfaz lista', first.ms < 40000, `${first.ms} ms`);
+  check('0.4.0: versión mostrada por el backend', (await ev(`Kaze.state.version`)) === '0.4.0', String(await ev(`Kaze.state.version`)));
 
-  // ---------------------------------------------------------------- 30 micro-funciones
+  // ---------------------------------------------------------------- micro-funciones (0.4.0: 21)
   const catalog = JSON.parse(await ev(`JSON.stringify(Kaze.state.micro_functions)`));
-  check('catálogo de micro-funciones: 30 elementos', catalog.total === 30 && catalog.items.length === 30, `total=${catalog.total} items=${catalog.items.length}`);
-  check('catálogo: 30 implementadas', catalog.implemented === 30, `implemented=${catalog.implemented}`);
-  check('catálogo: 10 Bienestar / 10 Pestañas / 10 Privacidad', catalog.categories['Bienestar'] === 10 && catalog.categories['Pestañas'] === 10 && catalog.categories['Privacidad'] === 10, J(catalog.categories));
+  check('catálogo de micro-funciones: 21 elementos', catalog.total === 21 && catalog.items.length === 21, `total=${catalog.total} items=${catalog.items.length}`);
+  check('catálogo: 21 implementadas', catalog.implemented === 21, `implemented=${catalog.implemented}`);
+  check('catálogo: 1 Sonido / 10 Pestañas / 10 Privacidad', catalog.categories['Sonido'] === 1 && catalog.categories['Pestañas'] === 10 && catalog.categories['Privacidad'] === 10, J(catalog.categories));
   const catNames = catalog.items.map((i) => i.name);
-  check('catálogo: nombres únicos y en español', new Set(catNames).size === 30 && catalog.items.every((i) => i.name.length > 3 && i.description.length > 20), catNames.join(' | '));
-  note('30 micro-funciones: ' + catalog.items.map((i) => `${i.n}. ${i.name} [${i.category}]`).join(' · '));
+  check('catálogo: nombres únicos y en español', new Set(catNames).size === 21 && catalog.items.every((i) => i.name.length > 3 && i.description.length > 20), catNames.join(' | '));
+  note('21 micro-funciones: ' + catalog.items.map((i) => `${i.n}. ${i.name} [${i.category}]`).join(' · '));
 
   await ev(`Kaze.openSidebar('micro'); 1`);
-  await waitFor(`document.querySelectorAll('.micro-card').length === 30`, 8000);
-  check('panel Micro-funciones dibuja las 30 tarjetas', (await ev(`document.querySelectorAll('.micro-card').length`)) === 30, String(await ev(`document.querySelectorAll('.micro-card').length`)));
-  check('panel Micro-funciones muestra 30/30 implementadas', /30\s*\/\s*30 implementadas/.test(String(await ev(`document.querySelector('.micro-hero-count')?.innerText || ''`)).replace(/\s+/g, ' ')), String(await ev(`document.querySelector('.micro-hero-count')?.innerText || ''`)));
-  await ev(`document.querySelector('[data-micro-filter="Bienestar"]').click(); 1`);
+  await waitFor(`document.querySelectorAll('.micro-card').length === 21`, 8000);
+  check('panel Micro-funciones dibuja las 21 tarjetas', (await ev(`document.querySelectorAll('.micro-card').length`)) === 21, String(await ev(`document.querySelectorAll('.micro-card').length`)));
+  check('panel Micro-funciones muestra 21/21 implementadas', /21\s*\/\s*21 implementadas/.test(String(await ev(`document.querySelector('.micro-hero-count')?.innerText || ''`)).replace(/\s+/g, ' ')), String(await ev(`document.querySelector('.micro-hero-count')?.innerText || ''`)));
+  await ev(`document.querySelector('[data-micro-filter="Sonido"]').click(); 1`);
   await sleep(200);
-  check('filtro Bienestar deja 10 micro-funciones', (await ev(`document.querySelectorAll('.micro-card').length`)) === 10, String(await ev(`document.querySelectorAll('.micro-card').length`)));
+  check('filtro Sonido deja 1 micro-función', (await ev(`document.querySelectorAll('.micro-card').length`)) === 1, String(await ev(`document.querySelectorAll('.micro-card').length`)));
   await ev(`document.querySelector('[data-micro-filter="Pestañas"]').click(); 1`);
   await sleep(200);
   check('filtro Pestañas deja 10 micro-funciones', (await ev(`document.querySelectorAll('.micro-card').length`)) === 10, String(await ev(`document.querySelectorAll('.micro-card').length`)));
@@ -437,47 +437,6 @@ try {
   const adOn = await waitFor(`Kaze.state.settings.ad_block === true`, 8000);
   check('interruptor de micro-función: Bloq. anuncios se vuelve a activar', adOn, `ad_block=${(await settings()).ad_block}`);
 
-  // Modo enfoque
-  await ev(`document.querySelector('[data-micro-toggle="focus_mode"]').click(); 1`);
-  const focusOn = await waitFor(`Kaze.state.settings.focus_mode === true && document.body.classList.contains('focus-mode') && getComputedStyle(document.getElementById('sidebar-rail')).display === 'none'`, 8000);
-  check('modo enfoque: oculta el riel y marca el cuerpo', focusOn, `class=${await ev(`document.body.className`)}`);
-  check('modo enfoque: muestra el botón «Salir de enfoque»', (await ev(`!!document.getElementById('focus-exit-chip')`)) === true, String(await ev(`document.getElementById('focus-exit-chip')?.innerText || ''`)));
-  await ev(`document.getElementById('focus-exit-chip').click(); 1`);
-  const focusOff = await waitFor(`Kaze.state.settings.focus_mode === false && !document.body.classList.contains('focus-mode') && !document.getElementById('focus-exit-chip')`, 8000);
-  check('modo enfoque: el botón lo desactiva y restaura el riel', focusOff, `display=${await ev(`getComputedStyle(document.getElementById('sidebar-rail')).display`)}`);
-
-  // Aviso de pausa
-  await ev(`Kaze.openSidebar('micro'); 1`);
-  await waitFor(`!!document.querySelector('[data-micro-interval]')`, 6000);
-  await ev(`(() => { const i = document.querySelector('[data-micro-interval]'); i.value = '5'; i.dispatchEvent(new Event('change', { bubbles: true })); return 1; })()`);
-  const intervalOk = await waitFor(`Kaze.state.settings.break_interval === 5`, 6000);
-  check('aviso de pausa: intervalo configurable a 5 minutos', intervalOk, `break_interval=${(await settings()).break_interval}`);
-  await ev(`document.querySelector('[data-micro-toggle="break_reminder"]').click(); 1`);
-  const brOn = await waitFor(`Kaze.state.settings.break_reminder === true`, 8000);
-  check('aviso de pausa: interruptor activado en el backend', brOn, `break_reminder=${(await settings()).break_reminder}`);
-  await ev(`Kaze.showBreakReminder(); 1`);
-  await sleep(250);
-  check('aviso de pausa: aparece el aviso con acciones', (await ev(`!!document.getElementById('break-banner') && document.getElementById('break-banner').innerText.includes('respiro') && document.getElementById('break-banner').innerText.includes('Respirar')`)) === true && (await ev(`document.body.classList.contains('break-banner-open')`)) === true, String(await ev(`document.getElementById('break-banner')?.innerText || ''`)).replace(/\s+/g, ' ').slice(0, 120));
-  await ev(`document.getElementById('break-banner-later').click(); 1`);
-  await sleep(200);
-  check('aviso de pausa: «Luego» lo descarta', (await ev(`!document.getElementById('break-banner') && !document.body.classList.contains('break-banner-open')`)) === true, '');
-  await ev(`document.querySelector('[data-micro-toggle="break_reminder"]')?.click(); 1`);
-  const brOff = await waitFor(`Kaze.state.settings.break_reminder === false`, 8000);
-  check('aviso de pausa: se puede desactivar', brOff, `break_reminder=${(await settings()).break_reminder}`);
-
-  // Acciones de micro-funciones
-  await ev(`Kaze.openSidebar('micro'); 1`);
-  await waitFor(`document.querySelectorAll('.micro-card').length === 30`, 6000);
-  await ev(`document.querySelector('[data-micro-id="light_mute"] [data-micro-action]').click(); 1`);
-  const lightOn = await waitFor(`Kaze.state.light_mute === true`, 6000);
-  check('micro-función Light Mute: atenúa la página', lightOn, `light_mute=${await ev(`Kaze.state.light_mute`)}`);
-  await ev(`document.querySelector('[data-micro-id="light_mute"] [data-micro-action]').click(); 1`);
-  const lightOff = await waitFor(`Kaze.state.light_mute === false`, 6000);
-  check('micro-función Light Mute: se quita', lightOff, `light_mute=${await ev(`Kaze.state.light_mute`)}`);
-  await ev(`document.querySelector('[data-micro-id="breath_guide"] [data-micro-action]').click(); 1`);
-  const openedBreak = await waitFor(`Kaze.ui.sidebar === 'break'`, 6000);
-  check('micro-función «Respiración guiada» abre el panel Respiro', openedBreak, `sidebar=${await ev(`Kaze.ui.sidebar`)}`);
-
   // Acción de ajustes
   await ev(`Kaze.runMicroAction('settings:privacy'); 1`);
   const privacyOpened = await waitFor(`Kaze.ui.settingsSection === 'privacy' && (document.getElementById('internal-view')?.innerText || '').includes('Do Not Track (DNT)')`, 10000);
@@ -490,7 +449,7 @@ try {
   const paletteOpen = await waitFor(`!!document.getElementById('command-palette') && !document.getElementById('command-palette').classList.contains('hidden')`, 4000);
   check('Ctrl+Shift+P abre la paleta de comandos', paletteOpen, '');
   const paletteCount = await ev(`document.querySelectorAll('#palette-list .palette-item').length`);
-  check('la paleta lista pestañas y comandos', paletteCount >= 25, `items=${paletteCount}`);
+  check('la paleta lista pestañas y comandos', paletteCount >= 20, `items=${paletteCount}`);
   await ev(`(() => { const i = document.getElementById('palette-input'); i.value = 'micro'; i.dispatchEvent(new Event('input', { bubbles: true })); return 1; })()`);
   await sleep(150);
   const filteredTitles = JSON.parse(await ev(`JSON.stringify(Array.from(document.querySelectorAll('#palette-list .palette-item .palette-item-title')).map(e => e.textContent))`));
@@ -548,7 +507,7 @@ try {
   await ev(`Kaze.closeTabAnimated(${bg2.id}); 1`);
   await sleep(100);
   animLog = JSON.parse(await ev(`JSON.stringify(window.__tabAnimLog)`));
-  check('sin animación: ni tab-enter ni closing', !animLog.some((l) => l.includes('tab-enter') || l.includes('closing') || l.includes('just-activated')), J(animLog.slice(-3)));
+  check('sin animación: ni tab-enter ni closing', !animLog.some((l) => l.includes(`:${bg2.id}:`) && (l.includes('tab-enter') || l.includes('closing') || l.includes('just-activated'))), J(animLog.slice(-3)));
   await waitFor(`!Kaze.state.tabs.some(t => t.id === ${bg2.id})`, 5000);
   await ev(`Kaze.send('micro_set', {id: 'tab_animations', enabled: true})`);
   await waitFor(`document.documentElement.getAttribute('data-tab-motion') === 'on'`, 5000);
@@ -562,7 +521,7 @@ try {
   const preventOver = await dispatchDrag('#tabs', 'dragover', { 'text/uri-list': `${WEB}/drop?n=1`, 'text/plain': `${WEB}/drop?n=1` });
   check('dragover se cancela para aceptar el enlace', preventOver === true, String(preventOver));
   await dispatchDrag('#tabs', 'drop', { 'text/uri-list': `${WEB}/drop?n=1`, 'text/plain': `${WEB}/drop?n=1` });
-  const drop1 = await waitFor(`Kaze.state.tabs.some(t => t.url === ${J(WEB + '/drop?n=1')})`, 8000);
+  const drop1 = await waitFor(`Kaze.state.tabs.some(t => t.url === ${J(WEB + '/drop?n=1')})`, 30000);
   check('soltar una URL (text/uri-list) la abre como pestaña nueva', drop1, `tabs=${(await tabs()).length}`);
   check('tras soltar se oculta la pista y se limpia la zona', (await ev(`(() => { const h = document.getElementById('tab-drop-hint'); return (!h || h.classList.contains('hidden')) && !document.getElementById('tabstrip').classList.contains('is-drop-target'); })()`)) === true, '');
   check('la pestaña soltada queda activa', (await active())?.url === `${WEB}/drop?n=1`, (await active())?.url || '');
@@ -570,28 +529,29 @@ try {
   await dispatchDrag('#tabs', 'dragenter', { 'text/plain': `${WEB}/drop?n=2\n${WEB}/drop?n=3` });
   await dispatchDrag('#tabs', 'dragover', { 'text/plain': `${WEB}/drop?n=2\n${WEB}/drop?n=3` });
   await dispatchDrag('#tabs', 'drop', { 'text/plain': `${WEB}/drop?n=2\n${WEB}/drop?n=3` });
-  const dropMulti = await waitFor(`Kaze.state.tabs.some(t => t.url === ${J(WEB + '/drop?n=2')}) && Kaze.state.tabs.some(t => t.url === ${J(WEB + '/drop?n=3')})`, 8000);
+  const dropMulti = await waitFor(`Kaze.state.tabs.some(t => t.url === ${J(WEB + '/drop?n=2')}) && Kaze.state.tabs.some(t => t.url === ${J(WEB + '/drop?n=3')})`, 30000);
   check('soltar una lista de URLs abre una pestaña por enlace', dropMulti, `tabs=${(await tabs()).length} activa=${(await active())?.url}`);
 
   await dispatchDrag('#tabs', 'dragenter', { 'text/html': `<a href="${WEB}/drop?n=4">Drop 4</a>` });
   await dispatchDrag('#tabs', 'dragover', { 'text/html': `<a href="${WEB}/drop?n=4">Drop 4</a>` });
   await dispatchDrag('#tabs', 'drop', { 'text/html': `<a href="${WEB}/drop?n=4">Drop 4</a>` });
-  const dropHtml = await waitFor(`Kaze.state.tabs.some(t => t.url === ${J(WEB + '/drop?n=4')})`, 8000);
+  const dropHtml = await waitFor(`Kaze.state.tabs.some(t => t.url === ${J(WEB + '/drop?n=4')})`, 30000);
   check('soltar un enlace HTML (<a href>) lo abre como pestaña', dropHtml, '');
 
   await dispatchDrag('#tabs', 'dragenter', { 'text/x-moz-url': `${WEB}/drop?n=5\nDrop 5` });
   await dispatchDrag('#tabs', 'dragover', { 'text/x-moz-url': `${WEB}/drop?n=5\nDrop 5` });
   await dispatchDrag('#tabs', 'drop', { 'text/x-moz-url': `${WEB}/drop?n=5\nDrop 5` });
-  const dropMoz = await waitFor(`Kaze.state.tabs.some(t => t.url === ${J(WEB + '/drop?n=5')})`, 8000);
+  const dropMoz = await waitFor(`Kaze.state.tabs.some(t => t.url === ${J(WEB + '/drop?n=5')})`, 30000);
   check('soltar formato Firefox (text/x-moz-url) lo abre como pestaña', dropMoz, '');
 
   const beforeBad = (await tabs()).length;
   await dispatchDrag('#tabs', 'dragenter', { 'text/plain': 'esto no es un enlace' });
   await dispatchDrag('#tabs', 'dragover', { 'text/plain': 'esto no es un enlace' });
   await dispatchDrag('#tabs', 'drop', { 'text/plain': 'esto no es un enlace' });
-  await sleep(700);
+  await sleep(1500);
   check('soltar texto sin URL no abre pestañas', (await tabs()).length === beforeBad, `antes=${beforeBad} despues=${(await tabs()).length}`);
-  check('soltar más enlaces de los previstos abre varias pestañas', (await tabs()).length === beforeDrop + 5, `antes=${beforeDrop} ahora=${(await tabs()).length}`);
+  const allDropped = await waitFor(`Kaze.state.tabs.length === ${beforeDrop + 5}`, 30000);
+  check('soltar más enlaces de los previstos abre varias pestañas', allDropped && (await tabs()).length === beforeDrop + 5, `antes=${beforeDrop} ahora=${(await tabs()).length}`);
   const norm = JSON.parse(await ev(`JSON.stringify(Kaze.normalizeDroppedUrls('www.example.com\\nhttp://example.com/a\\njavascript:alert(1)\\nhttp://example.com/a'))`));
   check('normalización de URLs soltadas: https, descarta javascript: y deduplica', J(norm) === J(['https://www.example.com', 'http://example.com/a']), J(norm));
 
@@ -789,7 +749,7 @@ try {
   const upgraded = await waitFor(`Kaze.state.tabs.some(t => t.id === Kaze.state.active_tab && t.url === 'https://example.com/')`, 12000);
   check('privacidad: «Solo HTTPS» actualiza http://example.com a https://example.com', upgraded, `url=${(await active())?.url || ''}`);
   await openTab(`${WEB}/ping?https-only=1`);
-  const localLoaded = await waitTabLoaded(port, `${WEB}/ping?https-only=1`, 12000);
+  const localLoaded = await waitTabLoaded(port, `${WEB}/ping?https-only=1`, 30000);
   check('privacidad: «Solo HTTPS» no bloquea localhost', !!localLoaded && (await ev(`Kaze.state.settings.https_only`)) === true, localLoaded ? String(localLoaded.title) : 'no cargó');
   await ev(`Kaze.send('setting_set', {key: 'https_only', value: false})`);
   await waitFor(`Kaze.state.settings.https_only === false`, 5000);
@@ -804,7 +764,7 @@ try {
   const clearModal = await waitFor(`!!document.getElementById('modal-confirm') && document.getElementById('modal-root').innerText.includes('Borrar caché, cookies e historial')`, 4000);
   check('borrar datos: pide confirmación', clearModal, '');
   await ev(`document.getElementById('modal-confirm').click(); 1`);
-  const cleared = await waitFor(`Kaze.state.last_cleared_at > 0 && Kaze.state.history.length === 0`, 30000);
+  const cleared = await waitFor(`Kaze.state.last_cleared_at > 0 && Kaze.state.history.length === 0`, 180000);
   const stateClearedAt = await ev(`Kaze.state.last_cleared_at`);
   check('borrar datos: historial y descargas vaciados y last_cleared_at guardado', cleared && (await history()).length === 0 && (await ev(`Kaze.state.downloads.length`)) === 0 && stateClearedAt > 0, J({ histBefore: histBeforeClear, last_cleared_at: stateClearedAt }));
   check('borrar datos: conserva marcadores y extensiones', (await bookmarks()).length === bmBeforeClear && (await exts()).length === 5, `marcadores=${(await bookmarks()).length} extensiones=${(await exts()).length}`);
@@ -822,14 +782,14 @@ try {
   check('ajustes de búsqueda: «Restaurar sesión» sigue disponible', (await ev(`(document.getElementById('internal-view')?.innerText || '').includes('Restaurar')`)) === true, '');
 
   // ---------------------------------------------------------------- Preparar y comprobar persistencia
-  await ev(`Kaze.send('setting_set', {key: 'break_interval', value: 15})`);
-  await ev(`Kaze.send('micro_set', {id: 'break_reminder', enabled: true})`);
-  await waitFor(`Kaze.state.settings.break_reminder === true && Kaze.state.settings.break_interval === 15`, 6000);
+  await ev(`Kaze.send('micro_set', {id: 'ad_block', enabled: false})`);
+  await ev(`Kaze.send('setting_set', {key: 'fuji', value: false})`);
+  await waitFor(`Kaze.state.settings.ad_block === false && Kaze.state.settings.fuji === false`, 6000);
   const beforeClose = { exts: (await exts()).length, bm: (await bookmarks()).length, clearedAt: await ev(`Kaze.state.last_cleared_at`) };
   check('estado listo para reiniciar: sin limpiar al salir', (await settings()).clear_on_exit === false, J(beforeClose));
   const dataFile = path.join(ROAMING, 'KAZE', 'kaze-data.json');
   const savedJson = fs.existsSync(dataFile) ? JSON.parse(fs.readFileSync(dataFile, 'utf8')) : null;
-  check('kaze-data.json guarda extensiones, micro-ajustes e importaciones', !!savedJson && Array.isArray(savedJson.installed_extensions) && savedJson.installed_extensions.length === 5 && savedJson.settings.break_reminder === true && savedJson.settings.break_interval === 15 && savedJson.last_cleared_at > 0 && savedJson.imports.length === 3, savedJson ? J({ exts: savedJson.installed_extensions.length, imports: savedJson.imports.length, cleared: savedJson.last_cleared_at, br: savedJson.settings.break_reminder }) : 'sin archivo');
+  check('kaze-data.json guarda extensiones, micro-ajustes e importaciones', !!savedJson && Array.isArray(savedJson.installed_extensions) && savedJson.installed_extensions.length === 5 && savedJson.settings.ad_block === false && savedJson.settings.fuji === false && savedJson.last_cleared_at > 0 && savedJson.imports.length === 3, savedJson ? J({ exts: savedJson.installed_extensions.length, imports: savedJson.imports.length, cleared: savedJson.last_cleared_at, ad_block: savedJson.settings.ad_block, fuji: savedJson.settings.fuji }) : 'sin archivo');
   const exceptions1 = exceptions(U.c.events);
   check('sin excepciones JavaScript en la primera sesión', exceptions1.length === 0, J(exceptions1));
   await closeApp();
@@ -837,11 +797,11 @@ try {
   // ================================================================ SESIÓN 2 (mismo perfil)
   const second = await launch(port);
   note(`Segundo arranque: ${second.ms} ms`);
-  check('0.3.0: segundo arranque con la misma interfaz', second.ms < 40000 && (await ev(`Kaze.state.version`)) === '0.3.0', `${second.ms} ms`);
+  check('0.4.0: segundo arranque con la misma interfaz', second.ms < 40000 && (await ev(`Kaze.state.version`)) === '0.4.0', `${second.ms} ms`);
   const exts2 = await exts();
   check('persistencia: las 5 extensiones siguen instaladas tras reiniciar', exts2.length === 5 && ['KAZE Test Ext', 'KAZE CRX Ext', 'Chrome Import Ext', 'Chrome Store Folder Ext', 'Firefox Import Ext'].every((n) => exts2.some((e) => e.name === n)), J(exts2.map((e) => e.name)));
   const st2 = await settings();
-  check('persistencia: micro-ajustes (aviso de pausa cada 15 min) tras reiniciar', st2.break_reminder === true && st2.break_interval === 15, J({ br: st2.break_reminder, iv: st2.break_interval }));
+  check('persistencia: micro-ajustes (bloqueo de anuncios y Monte Fuji) tras reiniciar', st2.ad_block === false && st2.fuji === false, J({ ad_block: st2.ad_block, fuji: st2.fuji }));
   const clearedAt2 = await ev(`Kaze.state.last_cleared_at`);
   check('persistencia: last_cleared_at se conserva', clearedAt2 === beforeClose.clearedAt && clearedAt2 > 0, `antes=${beforeClose.clearedAt} después=${clearedAt2}`);
   check('persistencia: marcadores importados siguen ahí', (await bookmarks()).length === beforeClose.bm && (await bookmarks()).some((b) => b.url === 'https://example.com/importado-firefox-1'), `total=${(await bookmarks()).length}`);

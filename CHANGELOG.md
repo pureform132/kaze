@@ -1,5 +1,52 @@
 # Changelog
 
+## 0.4.0 — 2026-12-28
+
+Versión más ligera y práctica: fuera funciones de relleno, sitios anclados y extensiones en el riel, instalar extensiones desde Chrome Web Store, estadísticas de uso locales, Monte Fuji pixel art en la barra de pestañas y una ruta de peticiones mucho más rápida.
+
+### Eliminado (menos peso, menos ruido)
+- Se retiran los módulos de bienestar: **Air**, **Tomar un respiro** (respiración guiada, escaneo corporal, grounding), **Boosts** (Head Cleanse, Binaural Beats, Eye Support, Light Mute, Noise Mute) y **Notas**.
+- Del catálogo de micro-funciones desaparecen las 9 entradas de bienestar (pausa programada, respiración, Head Cleanse, binaurales, Light Mute, Noise Mute, Eye Support, Bonsái y viento, modo enfoque). Quedan **21**: Sonidos de fondo + 10 de Pestañas + 10 de Privacidad.
+- La portada, el menú, el riel lateral, la configuración y la paleta ya no muestran esos paneles. Los accesos rápidos de la portada son ahora «Sonidos de fondo», «Anclar web actual» y «Mi uso».
+- **Sonidos de fondo** (9 paisajes sintetizados) se conserva intacto.
+
+### Añadido: sitios anclados y extensiones en el riel lateral
+- Ancla cualquier web en el riel lateral (botón «+» del riel, panel «Sitios anclados», «Anclar pestaña actual» en la portada o comando de la paleta). Se guarda en `kaze-data.json` (`pinned_sites`) y sigue tras reiniciar; un clic la abre en una pestaña nueva.
+- Las extensiones activas aparecen como botones en el riel: un clic abre su popup (si no tiene popup, se avisa en lugar de abrir una ventana vacía). El riel se actualiza al instalar, activar, desactivar o quitar extensiones.
+- Nuevos comandos IPC: `pin_site_add`, `pin_site_remove`.
+
+### Añadido: instalar extensiones desde Chrome Web Store
+- Al entrar en una ficha de extensión de Chrome Web Store, la barra de direcciones muestra el botón **«Añadir a KAZE»**: descarga el CRX de la tienda, lo instala y muestra su compatibilidad real.
+- El panel Extensiones añade una tarjeta «Chrome Web Store» con botón «Abrir Chrome Web Store»; sigue aceptando ID o URL de la tienda, URL directa `.crx`/`.zip`, `.crx`/`.zip` local y carpeta desempaquetada.
+- Se mantiene el aviso honesto por extensión de lo que no se ejecuta (service workers/background, `webRequest`/`declarativeNetRequest`, `nativeMessaging`, `alarms`, `notifications`…).
+
+### Añadido: Uso de KAZE (estadísticas locales)
+- Mide el tiempo con KAZE en primer plano, el total, el de hoy, la gráfica de los últimos 7 días y el tiempo por web (host) con barras y porcentaje.
+- Solo cuenta con la ventana en primer plano y no minimizada; **nunca** registra pestañas privadas. Se puede desactivar (Ajustes → Privacidad → «Estadísticas de uso locales») y restablecer desde el panel.
+- Persistente en `kaze-data.json` (`usage`). Comandos `usage_list` y `usage_reset`; evento `usage`. La limpieza de datos también borra estas estadísticas.
+
+### Añadido: Monte Fuji pixel art en la barra de pestañas
+- Escena pixel art propia (`ui/03b-fuji.js`) en el hueco libre de la barra: cielo en degradado, sol o luna, nubes y bruma a la deriva, Monte Fuji nevado, pinos meciéndose con el viento y nieve suave. 8 fps, pausable, cambia con el tema y los niveles de ventisca, y nunca captura el ratón: arrastrar la ventana y las ventanas/paneles que se abran quedan por encima.
+- Ajuste «Monte Fuji en la barra de pestañas» en Configuración → Apariencia y en el vistazo rápido; se desactiva con «Reducir movimiento».
+
+### Rendimiento y ligereza
+- **Filtro de peticiones solo cuando hace falta y más barato**: si DNT, GPC, Solo HTTPS y el bloqueo están desactivados no se registra `WebResourceRequested` y las páginas cargan sin pasar por KAZE. Cuando hay algo que aplicar se registra un único patrón `*` (registrar un patrón por dominio cuesta ~10–25 ms por llamada en WebView2 y se descartó tras medirlo: ~2,8 s por vista con 108 patrones), y el callback Rust ya no clona listas de ajustes en cada petición, coincide dominios sin reservar memoria y no lee la URI si solo hay que poner DNT/GPC. `debug_counters` muestra los filtros activos y las peticiones interceptadas (`filter_hits`).
+- Bloqueo nativo ampliado: **60 dominios de anuncios** y **45 de rastreadores** (antes 42 y 33), con coincidencia por etiqueta sin asignar memoria (comparación directa sobre bytes).
+- **Guardado de sesión diferido**: terminar de cargar una página ya no escribe `kaze-data.json`; se vuelca en el tic de 5 s o al cerrar.
+- **Se elimina el barrido infinito de la pestaña activa** (`kazeSweep` dentro de un elemento con `backdrop-filter`), que mantenía al proceso GPU al ~200 % de un núcleo en reposo en una GPU integrada (Intel UHD 605). El brillo de la pestaña activa ahora es estático.
+- **Placeholder de página externa**: el spinner solo gira mientras la página carga de verdad (antes seguía girando en bucle detrás del contenido).
+- **Bonsái**: 15 fps (antes 30), se pausa cuando la ventana pierde el foco y nunca dibuja si no se ve. **Monte Fuji**: 8 fps y pausa al perder el foco.
+- Comando de diagnóstico `debug_counters` (peticiones interceptadas, filtros activos, vistas vivas).
+- Extensiones: por defecto los content scripts solo se ejecutan en el marco principal salvo `all_frames: true` (como en Chrome); `_locales` se resuelve para el nombre/descripción/título y para `chrome.i18n.getMessage` en popup y content scripts.
+
+### Privacidad y modo incógnito
+- Las descargas iniciadas desde una pestaña privada ya no se guardan en la lista persistente de Descargas.
+- Verificado: las pestañas privadas no comparten cookies con la sesión normal, no guardan historial ni uso, no ejecutan extensiones, no se guardan en la sesión y no se reabren con «reabrir cerrada». Tras reiniciar, sus cookies desaparecen.
+- Nuevos ajustes en `Settings`: `fuji` y `usage_tracking`.
+
+### Corregido
+- El filtro de peticiones ya no clona las listas de ajustes en cada petición.
+
 ## 0.3.0 — 2026-12-28
 
 Versión de micro-funciones, extensiones ligeras, mudanza desde otros navegadores, privacidad reforzada, carga rápida y animaciones de pestañas.

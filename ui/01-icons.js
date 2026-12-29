@@ -78,6 +78,8 @@
     command: '<path d="M9 6.5a2.3 2.3 0 1 0-2.3 2.3H17a2.3 2.3 0 1 0-2.3-2.3v11a2.3 2.3 0 1 0 2.3-2.3H6.7A2.3 2.3 0 1 0 9 17.5v-11z"/>',
     target: '<circle cx="12" cy="12" r="7.6"/><circle cx="12" cy="12" r="3" fill="currentColor" stroke="none"/><path d="M12 2.6v2.6M12 18.8v2.6M2.6 12h2.6M18.8 12h2.6"/>',
     eraser: '<path d="M9 19.5h11"/><path d="M4.9 14.3l8.1-8.1a2 2 0 0 1 2.8 0l2 2a2 2 0 0 1 0 2.8L10.4 19H7.7l-2.8-2.8a1.3 1.3 0 0 1 0-1.9z"/><path d="M9.3 9.8l5 5"/>',
+    activity: '<path d="M3.5 12.5h4l2.5-6.5 4 12 2.5-5.5h4"/>',
+    mount: '<path d="M2.5 19.5l6.2-10 2.3 3.4 2.5-5.9 8 12.5z"/><path d="M8.7 9.5l1.6 2.3 1.2-1.6 1.2 2.1"/>',
   };
 
   window.KazeIcons = P;

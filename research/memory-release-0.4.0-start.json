@@ -1,0 +1,61 @@
+﻿{
+    "When":  "2026-12-29T01:22:06.6186781-04:00",
+    "Exe":  "C:\\Users\\DAMSRIS NIBAL\\Downloads\\KAZE\\dist\\KAZE.exe",
+    "Url":  "",
+    "IsoBase":  "C:\\Users\\DAMSRIS NIBAL\\AppData\\Local\\Temp\\kaze-measure-012154-15160",
+    "StartupToFirstWindowMs":  854,
+    "ProcessCount":  7,
+    "TotalWorkingSetMB":  411.8,
+    "TotalPrivateMB":  202.5,
+    "Processes":  [
+                      {
+                          "Id":  12592,
+                          "Name":  "KAZE",
+                          "Role":  "app (Rust)",
+                          "WorkingSetMB":  21.6,
+                          "PrivateMB":  3.9
+                      },
+                      {
+                          "Id":  944,
+                          "Name":  "msedgewebview2",
+                          "Role":  "browser",
+                          "WorkingSetMB":  130.4,
+                          "PrivateMB":  59
+                      },
+                      {
+                          "Id":  3728,
+                          "Name":  "msedgewebview2",
+                          "Role":  "crashpad-handler",
+                          "WorkingSetMB":  9.6,
+                          "PrivateMB":  2.4
+                      },
+                      {
+                          "Id":  3496,
+                          "Name":  "msedgewebview2",
+                          "Role":  "gpu-process",
+                          "WorkingSetMB":  109.8,
+                          "PrivateMB":  74.1
+                      },
+                      {
+                          "Id":  9460,
+                          "Name":  "msedgewebview2",
+                          "Role":  "renderer",
+                          "WorkingSetMB":  88.7,
+                          "PrivateMB":  46.5
+                      },
+                      {
+                          "Id":  9400,
+                          "Name":  "msedgewebview2",
+                          "Role":  "utility",
+                          "WorkingSetMB":  32.2,
+                          "PrivateMB":  9.3
+                      },
+                      {
+                          "Id":  14844,
+                          "Name":  "msedgewebview2",
+                          "Role":  "utility",
+                          "WorkingSetMB":  19.5,
+                          "PrivateMB":  7.3
+                      }
+                  ]
+}

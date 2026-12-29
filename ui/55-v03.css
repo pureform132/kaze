@@ -301,39 +301,6 @@ html[data-theme="dark"] .palette-item-icon { background: linear-gradient(140deg,
 .palette-empty { padding: 30px 18px; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; color: var(--ink-2); font-size: 12px; font-weight: 620; }
 .palette-empty span { font-size: 10.5px; font-weight: 500; color: var(--ink-3); }
 
-/* ---------------------------------------------------------------- Aviso de pausa */
-#break-banner {
-  position: fixed; top: 7px; left: 50%; transform: translateX(-50%);
-  z-index: 90;
-  display: flex; align-items: center; gap: 10px;
-  max-width: min(640px, 74vw);
-  padding: 6px 8px 6px 11px;
-  border-radius: 999px;
-  animation: toastIn .32s var(--ease-wind) both;
-}
-.break-banner-icon { width: 30px; height: 30px; border-radius: 50%; flex: none; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent-ink); }
-.break-banner-text { min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
-.break-banner-text b { font-size: 11.5px; font-weight: 680; color: var(--ink-0); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.break-banner-text span { font-size: 10px; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.break-banner-actions { display: flex; align-items: center; gap: 5px; flex: none; }
-body.break-banner-open #toast-stack { top: 56px; }
-
-/* ---------------------------------------------------------------- Modo enfoque */
-body.focus-mode #sidebar-rail { display: none; }
-body.focus-mode #bookmarks-bar { display: none; }
-body.focus-mode:not(.sidebar-open) { --content-left: 0px; }
-body.focus-mode .brand-name { display: none; }
-.focus-exit-btn {
-  height: 32px; padding: 0 12px; border-radius: 999px; flex: none;
-  display: inline-flex; align-items: center; gap: 6px;
-  font-size: 11px; font-weight: 650; color: var(--accent-ink);
-  background: var(--accent-soft); border: 1px solid transparent;
-  transition: transform .22s var(--ease-wind), background .22s;
-  animation: tabEnter .28s var(--ease-wind) both;
-}
-.focus-exit-btn:hover { transform: translateY(-1px); }
-.focus-exit-btn .k-icon { width: 13px; height: 13px; }
-
 /* ---------------------------------------------------------------- Pestaña activa / layout */
 @media (max-width: 960px) {
   .micro-side { flex-direction: row; align-items: center; }

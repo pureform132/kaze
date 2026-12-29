@@ -1,5 +1,7 @@
-//! Catálogo de 30 micro-funciones al estilo Opera Air pensadas para mejorar
-//! el uso diario de KAZE a largo plazo: bienestar, pestañas y privacidad.
+//! Catálogo de micro-funciones pensadas para el uso diario de KAZE:
+//! sonido de fondo, pestañas y privacidad. En 0.4.0 se retiraron las de
+//! bienestar (respiración, Head Cleanse, binaurales, Eye Support, Light/Noise
+//! Mute, pausa programada y modo enfoque) para dejar el navegador más ligero.
 //!
 //! Cada entrada declara si está implementada, si tiene interruptor propio y
 //! qué acción de la interfaz la abre. El estado de los interruptores se guarda
@@ -39,115 +41,16 @@ macro_rules! micro {
 }
 
 pub const CATALOG: &[MicroDef] = &[
-    // ---------------------------------------------------------------- Bienestar (10)
-    micro!(
-        "break_reminder",
-        "Pausa consciente programada",
-        "Bienestar",
-        "Cada cierto tiempo KAZE te invita a respirar con el panel Respiro (4·4·4·4, 4·7·8 o 5·5). Intervalo configurable entre 5 y 120 minutos.",
-        "panel:break",
-        "Abrir Respiro",
-        Some("break_reminder"),
-        false,
-        "Implementada"
-    ),
-    micro!(
-        "breath_guide",
-        "Respiración guiada",
-        "Bienestar",
-        "Ejercicios de respiración con cuatro patrones, guía visual y ritmo marcado por el viento.",
-        "panel:break",
-        "Respirar ahora",
-        None,
-        true,
-        "Implementada"
-    ),
+    // ---------------------------------------------------------------- Sonido (1)
     micro!(
         "soundscapes",
-        "Paisajes sonoros",
-        "Bienestar",
-        "Generador de lluvia, viento, bosque, chimenea, olas y ruido marrón sintetizado en tiempo real, sin descargas.",
+        "Sonidos de fondo",
+        "Sonido",
+        "Lluvia, viento, olas, bosque, chimenea, nieve, ruido marrón, ruido rosa y café sintetizados en tiempo real, con volumen y temporizador. Sigue sonando mientras navegas.",
         "panel:soundscapes",
         "Escuchar",
         None,
         true,
-        "Implementada"
-    ),
-    micro!(
-        "head_cleanse",
-        "Head Cleanse",
-        "Bienestar",
-        "Limpieza sonora guiada de 60 segundos con campanas suaves y un acorde final para soltar la cabeza.",
-        "panel:boosts",
-        "Iniciar",
-        None,
-        true,
-        "Implementada"
-    ),
-    micro!(
-        "binaural_beats",
-        "Binaural Beats",
-        "Bienestar",
-        "Dos tonos suaves, uno por oído, con frecuencia y volumen ajustables para concentrarte o relajarte.",
-        "panel:boosts",
-        "Ajustar",
-        None,
-        true,
-        "Implementada"
-    ),
-    micro!(
-        "light_mute",
-        "Light Mute",
-        "Bienestar",
-        "Baja el brillo y la saturación de la página activa con un filtro suave para leer sin deslumbrarte.",
-        "cmd:light_mute",
-        "Atenuar / quitar",
-        None,
-        true,
-        "Implementada"
-    ),
-    micro!(
-        "noise_mute",
-        "Noise Mute",
-        "Bienestar",
-        "Silencia todas las pestañas y pausa sus vídeos o música para recuperar el silencio al instante.",
-        "cmd:noise_mute",
-        "Silenciar todo",
-        None,
-        true,
-        "Implementada"
-    ),
-    micro!(
-        "eye_support",
-        "Eye Support",
-        "Bienestar",
-        "Brillo, contraste y temperatura de color (cálido, gris, nocturno) guardados y aplicados a cada web.",
-        "panel:boosts",
-        "Ajustar vista",
-        None,
-        true,
-        "Implementada"
-    ),
-    micro!(
-        "bonsai_calm",
-        "Bonsái y viento",
-        "Bienestar",
-        "Escena pixel art de fondo con cuatro niveles de viento; se pausa en Ajustes para ahorrar CPU.",
-        "settings:look",
-        "Elegir viento",
-        None,
-        true,
-        "Implementada"
-    ),
-    micro!(
-        "focus_mode",
-        "Modo enfoque",
-        "Bienestar",
-        "Oculta el riel lateral y la barra de marcadores, silencia el audio de las páginas y deja solo lo esencial.",
-        "cmd:focus_mode",
-        "Activar / desactivar",
-        Some("focus_mode"),
-        false,
         "Implementada"
     ),
     // ---------------------------------------------------------------- Pestañas (10)
@@ -377,8 +280,6 @@ pub const CATALOG: &[MicroDef] = &[
 /// Campos de `Settings` que hacen de interruptor para una micro-función.
 pub fn setting_key(id: &str) -> Option<&'static str> {
     match id {
-        "break_reminder" => Some("break_reminder"),
-        "focus_mode" => Some("focus_mode"),
         "tab_animations" => Some("tab_animations"),
         "ad_block" => Some("ad_block"),
         "tracker_block" => Some("tracker_block"),
@@ -396,8 +297,6 @@ pub fn find(id: &str) -> Option<&'static MicroDef> {
 /// Valor actual del interruptor (solo tiene sentido si `setting` es Some).
 pub fn enabled(settings: &Settings, def: &MicroDef) -> bool {
     match def.setting {
-        Some("break_reminder") => settings.break_reminder,
-        Some("focus_mode") => settings.focus_mode,
         Some("tab_animations") => settings.tab_animations,
         Some("ad_block") => settings.ad_block,
         Some("tracker_block") => settings.tracker_block,
@@ -448,14 +347,6 @@ pub fn apply_toggle(settings: &mut Settings, id: &str, value: bool) -> Result<(&
         return Err("Esta micro-función no tiene interruptor: usa su botón de acción.".into());
     };
     Ok(match key {
-        "break_reminder" => {
-            settings.break_reminder = value;
-            ("break_reminder", json!(value))
-        }
-        "focus_mode" => {
-            settings.focus_mode = value;
-            ("focus_mode", json!(value))
-        }
         "tab_animations" => {
             settings.tab_animations = value;
             ("tab_animations", json!(value))
@@ -490,21 +381,26 @@ mod tests {
     use super::*;
 
     #[test]
-    fn catalog_has_thirty_unique_functions_in_three_categories() {
-        assert_eq!(CATALOG.len(), 30);
+    fn catalog_lists_useful_functions_by_category() {
+        assert_eq!(CATALOG.len(), 21);
         let mut ids: Vec<&str> = CATALOG.iter().map(|m| m.id).collect();
         ids.sort_unstable();
         ids.dedup();
-        assert_eq!(ids.len(), 30);
+        assert_eq!(ids.len(), 21);
         let mut cats: std::collections::BTreeMap<&str, u32> = std::collections::BTreeMap::new();
         for m in CATALOG {
             *cats.entry(m.category).or_insert(0) += 1;
-            assert!(matches!(m.status, "Implementada" | "Parcial"));
+            assert_eq!(m.status, "Implementada");
             assert!(!m.name.is_empty() && !m.description.is_empty());
         }
-        assert_eq!(cats.get("Bienestar"), Some(&10));
+        assert_eq!(cats.get("Sonido"), Some(&1));
         assert_eq!(cats.get("Pestañas"), Some(&10));
         assert_eq!(cats.get("Privacidad"), Some(&10));
+        // Las funciones de bienestar retiradas en 0.4.0 ya no están en el catálogo.
+        assert!(find("soundscapes").is_some());
+        for removed in ["break_reminder", "breath_guide", "head_cleanse", "binaural_beats", "light_mute", "noise_mute", "eye_support", "bonsai_calm", "focus_mode"] {
+            assert!(find(removed).is_none(), "{}", removed);
+        }
     }
 
     #[test]
@@ -517,7 +413,7 @@ mod tests {
                 let after = enabled(&s, m);
                 assert_ne!(before, after, "{} no cambió", m.id);
                 let catalog = catalog_json(&s);
-                assert_eq!(catalog["items"].as_array().unwrap().len(), 30);
+                assert_eq!(catalog["items"].as_array().unwrap().len(), CATALOG.len());
                 // Restaura el valor original.
                 apply_toggle(&mut s, m.id, before).expect("restore");
             } else {

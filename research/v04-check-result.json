@@ -1,0 +1,408 @@
+{
+  "exe": "C:\\Users\\DAMSRIS NIBAL\\Downloads\\KAZE\\dist\\KAZE.exe",
+  "when": "2026-12-29T05:09:21.824Z",
+  "passed": 80,
+  "total": 80,
+  "results": [
+    {
+      "name": "0.4.0: arranque con la interfaz lista",
+      "ok": true,
+      "detail": "7686 ms"
+    },
+    {
+      "name": "0.4.0: versión mostrada por el backend",
+      "ok": true,
+      "detail": "0.4.0"
+    },
+    {
+      "name": "micro-funciones: catálogo reducido a 21 elementos",
+      "ok": true,
+      "detail": "total=21"
+    },
+    {
+      "name": "micro-funciones: 21 implementadas y 3 categorías (Sonido 1, Pestañas 10, Privacidad 10)",
+      "ok": true,
+      "detail": "{\"Pestañas\":10,\"Privacidad\":10,\"Sonido\":1}"
+    },
+    {
+      "name": "micro-funciones: retiradas respiración, Head Cleanse, binaurales, Eye Support, Light/Noise Mute, pausa y enfoque",
+      "ok": true,
+      "detail": "Sonidos de fondo | Dormir pestañas (Sleep) | Deshacer cierre de pestaña | Duplicar pestaña | Fijar y silenciar pestañas | Limpieza de pestañas | Animaciones de pestañas | Soltar enlaces en la barra de pestañas | Restaurar sesión anterior | Espacios de trabajo | Paleta de comandos y pestañas | Importar datos de otro navegador | Bloqueo de anuncios | Bloqueo de rastreadores | Do Not Track + Global Privacy Control | Solo HTTPS | Limpiar datos al cerrar | Limpiar caché y cookies ahora | Pestañas privadas (InPrivate) | Proxy propio | Extensiones ligeras"
+    },
+    {
+      "name": "micro-funciones: se conserva Sonidos de fondo",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "paneles retirados: Air, Boosts, Respiro y Notas ya no existen en la interfaz",
+      "ok": true,
+      "detail": "[\"soundscapes\",\"bookmarks\",\"history\",\"downloads\",\"pinboards\",\"flow\",\"ai\",\"usage\",\"pinned\",\"micro\",\"import\",\"extensions\",\"menu\",\"settings\"]"
+    },
+    {
+      "name": "paneles nuevos: Uso de KAZE y Sitios anclados presentes",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "riel por defecto: sin Air, Boosts, Respiro ni Notas",
+      "ok": true,
+      "detail": "[\"soundscapes\",\"bookmarks\",\"history\",\"downloads\",\"usage\",\"pinned\",\"extensions\",\"micro\",\"import\",\"settings\"]"
+    },
+    {
+      "name": "riel por defecto: Sonidos, Uso, Anclados y Extensiones visibles",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "riel DOM: no hay botones de paneles retirados",
+      "ok": true,
+      "detail": "[\"soundscapes\",\"bookmarks\",\"history\",\"downloads\",\"usage\",\"pinned\",\"extensions\",\"micro\",\"import\",\"settings\",\"pinned\",\"menu\"]"
+    },
+    {
+      "name": "portada: accesos directos útiles (Sonidos de fondo, Anclar web actual, Mi uso)",
+      "ok": true,
+      "detail": "[\"Sonidos de fondo\",\"Anclar web actual\",\"Mi uso\"]"
+    },
+    {
+      "name": "menú: sin Air, Boosts, Respiro ni Notas",
+      "ok": true,
+      "detail": "Nueva pestaña Nueva ventana Pestaña privada Reabrir cerrada Fijar pestaña Silenciar pestaña Duplicar pestaña Dormir pestaña Marcar página Si"
+    },
+    {
+      "name": "menú: incluye Sonidos de fondo, Sitios anclados y Uso de KAZE",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Configuración → Barra lateral: solo herramientas vigentes",
+      "ok": true,
+      "detail": "[\"soundscapes\",\"bookmarks\",\"history\",\"downloads\",\"usage\",\"pinned\",\"extensions\",\"micro\",\"import\",\"pinboards\",\"flow\",\"ai\",\"settings\"]"
+    },
+    {
+      "name": "Configuración → Apariencia: interruptor del Monte Fuji y sin modo enfoque",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Configuración → Apariencia: textos sin respiración ni bienestar",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "panel Sonidos de fondo: 9 sonidos disponibles",
+      "ok": true,
+      "detail": "9"
+    },
+    {
+      "name": "sonido de fondo: Lluvia suena",
+      "ok": true,
+      "detail": "\"rain\""
+    },
+    {
+      "name": "sonido de fondo: se detiene",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "botón de la barra superior abre Sonidos de fondo",
+      "ok": true,
+      "detail": "sidebar=soundscapes"
+    },
+    {
+      "name": "Monte Fuji: lienzo montado y visible en la barra de pestañas",
+      "ok": true,
+      "detail": "{\"mounted\":true,\"enabled\":true,\"motion\":true,\"theme\":\"light\",\"wind\":2,\"width\":716,\"height\":34,\"frames\":62,\"running\":true,\"visible\":true,\"cssWidth\":716}"
+    },
+    {
+      "name": "Monte Fuji: dentro del hueco libre de la barra y sin capturar el ratón",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Monte Fuji: animación en marcha (frames avanzan)",
+      "ok": true,
+      "detail": "62 → 70"
+    },
+    {
+      "name": "Monte Fuji: las ventanas/overlays quedan por encima de la animación",
+      "ok": true,
+      "detail": "{\"top\":\"40\",\"palette\":\"64\",\"modal\":\"70\",\"toast\":\"85\"}"
+    },
+    {
+      "name": "Monte Fuji: el ajuste lo apaga y oculta",
+      "ok": true,
+      "detail": "enabled=false"
+    },
+    {
+      "name": "Monte Fuji: el ajuste lo vuelve a encender",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Monte Fuji: con «Reducir movimiento» se detiene",
+      "ok": true,
+      "detail": "\"{\\\"mounted\\\":true,\\\"enabled\\\":false,\\\"motion\\\":false,\\\"theme\\\":\\\"light\\\",\\\"wind\\\":2,\\\"width\\\":716,\\\"height\\\":34,\\\"frames\\\":76,\\\"running\\\":false,\\\"visible\\\":true,\\\"cssWidth\\\":716}\""
+    },
+    {
+      "name": "Monte Fuji: cambia con el tema oscuro",
+      "ok": true,
+      "detail": "theme=dark"
+    },
+    {
+      "name": "página local /uso cargada",
+      "ok": true,
+      "detail": "Página de uso"
+    },
+    {
+      "name": "anclar la pestaña actual desde el panel",
+      "ok": true,
+      "detail": "[{\"created_at\":1798520904624,\"id\":8,\"title\":\"Página de uso\",\"url\":\"http://127.0.0.1:55915/uso\"}]"
+    },
+    {
+      "name": "la web anclada aparece en el riel lateral",
+      "ok": true,
+      "detail": "Página de uso"
+    },
+    {
+      "name": "añadir un sitio anclado manualmente (normaliza https://)",
+      "ok": true,
+      "detail": "[\"Página de uso|http://127.0.0.1:55915/uso\",\"Ejemplo|https://example.com\"]"
+    },
+    {
+      "name": "pulsar un sitio anclado del riel lo abre en una pestaña nueva",
+      "ok": true,
+      "detail": "pestañas=3"
+    },
+    {
+      "name": "quitar un sitio anclado desde el panel",
+      "ok": true,
+      "detail": "[\"http://127.0.0.1:55915/uso\"]"
+    },
+    {
+      "name": "instalar extensión local (carpeta) con content script y popup",
+      "ok": true,
+      "detail": "{\"name\":\"KAZE Test Ext\",\"popup\":true,\"blocks\":1}"
+    },
+    {
+      "name": "instalar segunda extensión local sin popup",
+      "ok": true,
+      "detail": "{\"name\":\"KAZE Sin Popup\",\"popup\":false}"
+    },
+    {
+      "name": "las extensiones aparecen como botones en el riel lateral",
+      "ok": true,
+      "detail": "[\"cbialanlfdialbnlmoialonlpaialpnl|KAZE Test Ext\",\"mihoocfbpkhoodfbclhooefbfnhooffb|KAZE Sin Popup\"]"
+    },
+    {
+      "name": "pulsar la extensión en el riel abre su popup y ejecuta su JS",
+      "ok": true,
+      "detail": "{\"source\":\"kaze-ext-popup\",\"type\":\"probe\",\"event\":\"loaded\",\"count\":1,\"extId\":\"cbialanlfdialbnlmoialonlpaialpnl\",\"name\":\"KAZE Test Ext\",\"msg\":\"\"}"
+    },
+    {
+      "name": "extensión sin popup: avisa en lugar de abrir una ventana vacía",
+      "ok": true,
+      "detail": "Web anclada en el riel lateral. Sitio anclado en el riel lateral. Sitio desanclado. «KAZE Sin Popup» no tiene popup: sus"
+    },
+    {
+      "name": "desactivar una extensión la quita del riel",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "content script de la extensión se ejecuta en páginas locales",
+      "ok": true,
+      "detail": "marcadores=1"
+    },
+    {
+      "name": "Chrome Web Store: al entrar en la ficha aparece «Añadir a KAZE» en la barra",
+      "ok": true,
+      "detail": "url=https://chromewebstore.google.com/detail/i-dont-care-about-cookies/fihnjjcciajhdojfnbdddfaoknhalnja"
+    },
+    {
+      "name": "Chrome Web Store: pulsar «Añadir a KAZE» descarga e instala la extensión real",
+      "ok": true,
+      "detail": "{\"name\":\"I don't care about cookies\",\"version\":\"3.7.1\",\"source\":\"store\"}"
+    },
+    {
+      "name": "Chrome Web Store: la compatibilidad se indica honestamente (Parcial por service worker/reglas de red)",
+      "ok": true,
+      "detail": "Parcial: Usa background/service worker: KAZE no ejecuta procesos en segundo plano; Reglas de red (webRequest/declarativeNetRequest) no se aplican"
+    },
+    {
+      "name": "panel Extensiones: «Abrir Chrome Web Store» abre la tienda en una pestaña",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "panel Extensiones: explica cómo instalar desde la tienda y los límites reales",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "uso: mide tiempo en KAZE y hoy mientras el navegador está activo",
+      "ok": true,
+      "detail": "{\"total\":25,\"today\":25,\"key\":\"2026-12-29\"}"
+    },
+    {
+      "name": "uso: registra la web activa y su tiempo",
+      "ok": true,
+      "detail": "{\"host\":\"127.0.0.1\",\"seconds\":5,\"title\":\"127.0.0.1\"}"
+    },
+    {
+      "name": "panel Uso: muestra tiempo total, hoy, 7 días y webs con barras",
+      "ok": true,
+      "detail": "{\"total\":\"25 s\",\"today\":\"25 s\",\"sites\":2,\"days\":7,\"first\":\"127.0.0.1\\n5 s\\n127.0.0.1 · 20% del tiempo total\"}"
+    },
+    {
+      "name": "pestaña privada abierta",
+      "ok": true,
+      "detail": "Página privada"
+    },
+    {
+      "name": "uso: la pestaña privada no registra la web",
+      "ok": true,
+      "detail": "[\"127.0.0.1\",\"chromewebstore.google.com\"]"
+    },
+    {
+      "name": "uso: el tiempo total en KAZE sigue contando con una pestaña privada activa",
+      "ok": true,
+      "detail": "25 → 32"
+    },
+    {
+      "name": "incógnito: no ejecuta extensiones",
+      "ok": true,
+      "detail": "marcadores=0"
+    },
+    {
+      "name": "incógnito: no guarda historial de la pestaña privada",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "sesión normal inicia sesión con cookie",
+      "ok": true,
+      "detail": "Sesión iniciada, normal"
+    },
+    {
+      "name": "incógnito: no comparte cookies con la sesión normal",
+      "ok": true,
+      "detail": "Inicia sesión"
+    },
+    {
+      "name": "incógnito: la pestaña privada puede iniciar su propia sesión",
+      "ok": true,
+      "detail": "Sesión iniciada, privado"
+    },
+    {
+      "name": "incógnito: la sesión normal queda intacta tras iniciar sesión en la privada",
+      "ok": true,
+      "detail": "Sesión iniciada, normal"
+    },
+    {
+      "name": "incógnito: reabrir pestaña cerrada nunca reabre una privada",
+      "ok": true,
+      "detail": "activa=http://127.0.0.1:55915/uso?reabrir=1"
+    },
+    {
+      "name": "incógnito: ninguna visita privada acaba en el historial global",
+      "ok": true,
+      "detail": "privadas_abiertas=0"
+    },
+    {
+      "name": "bloqueo nativo: corta anuncios y rastreadores antes de cargar (doubleclick, googletagmanager, google-analytics, hotjar)",
+      "ok": true,
+      "detail": "bloqueados=4"
+    },
+    {
+      "name": "bloqueo nativo: suma en las estadísticas globales de anuncios y rastreadores",
+      "ok": true,
+      "detail": "{\"ads\":1,\"trackers\":5}"
+    },
+    {
+      "name": "privacidad: DNT: 1 y Sec-GPC: 1 en las peticiones",
+      "ok": true,
+      "detail": "{\"dnt\":\"1\",\"gpc\":\"1\"}"
+    },
+    {
+      "name": "carga rápida: argumentos de WebView2 activos (sin red de fondo, sin componentes, sin pings, sin SmartScreen)",
+      "ok": true,
+      "detail": "browser args: --disable-background-mode --disable-background-networking --disable-component-update --disable-domain-reliability --no-pings --no-first-run --disable-features=msSmartScreenProtection"
+    },
+    {
+      "name": "uso: desactivar las estadísticas congela el contador",
+      "ok": true,
+      "detail": "44 → 44"
+    },
+    {
+      "name": "uso: «Restablecer estadísticas» pide confirmación y pone el contador a cero",
+      "ok": true,
+      "detail": "{\"days\":[],\"sites\":[],\"today_key\":\"\",\"today_seconds\":0,\"total_seconds\":0}"
+    },
+    {
+      "name": "uso: vuelve a medir después de restablecer",
+      "ok": true,
+      "detail": "{\"usageTotal\":9,\"pinned\":1,\"exts\":3}"
+    },
+    {
+      "name": "sin excepciones JavaScript en la primera sesión",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "kaze-data.json guarda pinned_sites y usage",
+      "ok": true,
+      "detail": "{\"pinned\":1,\"usageTotal\":9}"
+    },
+    {
+      "name": "kaze-data.json no guarda pestañas privadas",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "0.4.0: segundo arranque con la misma interfaz",
+      "ok": true,
+      "detail": "4002 ms"
+    },
+    {
+      "name": "persistencia: los sitios anclados siguen tras reiniciar",
+      "ok": true,
+      "detail": "[{\"created_at\":1798520904624,\"id\":8,\"title\":\"Página de uso\",\"url\":\"http://127.0.0.1:55915/uso\"}]"
+    },
+    {
+      "name": "persistencia: las 3 extensiones siguen instaladas tras reiniciar",
+      "ok": true,
+      "detail": "[\"KAZE Test Ext\",\"KAZE Sin Popup\",\"I don't care about cookies\"]"
+    },
+    {
+      "name": "persistencia: el riel muestra el sitio anclado y las 3 extensiones tras reiniciar",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "persistencia: las estadísticas de uso siguen y vuelven a contar tras reiniciar",
+      "ok": true,
+      "detail": "{\"total\":9,\"sites\":[\"127.0.0.1:9\"]}"
+    },
+    {
+      "name": "persistencia: micro-funciones siguen en 21",
+      "ok": true,
+      "detail": "total=21"
+    },
+    {
+      "name": "persistencia: la cookie de la sesión normal sobrevive al reinicio",
+      "ok": true,
+      "detail": "Sesión iniciada, normal"
+    },
+    {
+      "name": "incógnito: tras reiniciar, la pestaña privada no conserva cookies",
+      "ok": true,
+      "detail": "Inicia sesión"
+    },
+    {
+      "name": "sin excepciones JavaScript en la segunda sesión",
+      "ok": true,
+      "detail": "[]"
+    }
+  ]
+}

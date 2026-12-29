@@ -1,0 +1,30 @@
+﻿KAZE 0.4.0 release Â· KAZE_DEBUG=1 Â· perfil aislado (%APPDATA%/%LOCALAPPDATA% temporales) Â· 2026-12-29
+Comando: Start-Process dist\KAZE.exe  (sin CDP, con KAZE_DEBUG=1; se lee %APPDATA%\KAZE\kaze.log)
+
+--- FRESH (perfil limpio) ---
+1798521751512 perf: main enter
+1798521751522 browser args: --disable-background-mode --disable-background-networking --disable-component-update --disable-domain-reliability --no-pings --no-first-run --disable-features=msSmartScreenProtection
+1798521751524 perf: store loaded
+1798521751623 window init screen=1366x768 initial=1284.04x675.84 outer=1300x685 scale=1
+1798521751625 perf: window built
+1798521751676 perf: environment ready
+1798521753078 perf: chrome webview ready
+1798521753144 perf: ui html sent
+1798521753170 perf: window visible
+1798521754044 perf: ui ready
+
+--- SECOND (mismo perfil, segundo inicio) ---
+1798521755302 perf: main enter
+1798521755318 browser args: --disable-background-mode --disable-background-networking --disable-component-update --disable-domain-reliability --no-pings --no-first-run --disable-features=msSmartScreenProtection
+1798521755320 perf: store loaded
+1798521755414 window init screen=1366x768 initial=1284.04x675.84 outer=1300x685 scale=1
+1798521755416 perf: window built
+1798521755442 perf: environment ready
+1798521756499 perf: chrome webview ready
+1798521756635 perf: ui html sent
+1798521756681 perf: window visible
+1798521757535 perf: ui ready
+
+Resumen:
+- Fresh: main enter -> ui ready = 1798521754044 - 1798521751512 = 2532 ms
+- Second: main enter -> ui ready = 1798521757535 - 1798521755302 = 2233 ms

@@ -46,7 +46,7 @@ pub struct Settings {
     pub ai_base_url: String,
     pub ai_model: String,
     pub ai_api_key: String,
-    /// Eye Support: page filter controls (Opera Air parity).
+    /// Filtro de página heredado (ya no tiene controles en la interfaz; se mantiene por compatibilidad).
     pub eye_brightness: u8,
     pub eye_contrast: u8,
     pub eye_tint: String,
@@ -57,11 +57,12 @@ pub struct Settings {
     pub fast_loads: bool,
     /// 0.3.0 · micro-funciones
     pub tab_animations: bool,
-    pub focus_mode: bool,
-    pub break_reminder: bool,
-    pub break_interval: u32,
     /// Preferencias de micro-funciones sin ajuste propio (id -> activada).
     pub micro: HashMap<String, bool>,
+    /// 0.4.0 · animación pixel art del monte Fuji en la barra de pestañas.
+    pub fuji: bool,
+    /// 0.4.0 · estadísticas de uso locales (tiempo en KAZE y por web).
+    pub usage_tracking: bool,
 }
 
 impl Default for Settings {
@@ -91,19 +92,15 @@ impl Default for Settings {
             restore_tabs: true,
             confirm_close_many: false,
             sidebar_items: vec![
-                "air".into(),
-                "boosts".into(),
-                "break".into(),
                 "soundscapes".into(),
-                "notes".into(),
                 "bookmarks".into(),
                 "history".into(),
                 "downloads".into(),
-                "pinboards".into(),
-                "flow".into(),
+                "usage".into(),
+                "pinned".into(),
+                "extensions".into(),
                 "micro".into(),
                 "import".into(),
-                "extensions".into(),
                 "settings".into(),
             ],
             autohide_sidebar: false,
@@ -123,10 +120,9 @@ impl Default for Settings {
             clear_on_exit: false,
             fast_loads: true,
             tab_animations: true,
-            focus_mode: false,
-            break_reminder: false,
-            break_interval: 30,
             micro: HashMap::new(),
+            fuji: true,
+            usage_tracking: true,
         }
     }
 }
@@ -140,6 +136,8 @@ pub struct ContentScript {
     pub js: Vec<String>,
     pub css: Vec<String>,
     pub run_at: String,
+    /// `all_frames` del manifest: por defecto `false` (solo marco principal), como en Chrome.
+    pub all_frames: bool,
 }
 
 /// Extensión instalada por el motor ligero de KAZE (subconjunto de WebExtensions).
@@ -182,6 +180,93 @@ pub struct ImportRecord {
     pub extensions_failed: u32,
     pub imported_at: u64,
     pub notes: Vec<String>,
+}
+
+/// Sitio anclado en el riel lateral para abrirlo con un clic.
+#[derive(Clone, Debug, Serialize, Deserialize, Default)]
+#[serde(default)]
+pub struct PinnedSite {
+    pub id: u64,
+    pub title: String,
+    pub url: String,
+    pub created_at: u64,
+}
+
+/// Tiempo acumulado en una web (host) para el panel «Uso».
+#[derive(Clone, Debug, Serialize, Deserialize, Default)]
+#[serde(default)]
+pub struct SiteUsage {
+    pub host: String,
+    pub title: String,
+    pub seconds: u64,
+    pub last_at: u64,
+}
+
+/// Tiempo de un día concreto (`day` en formato YYYY-MM-DD, hora local).
+#[derive(Clone, Debug, Serialize, Deserialize, Default)]
+#[serde(default)]
+pub struct UsageDay {
+    pub day: String,
+    pub seconds: u64,
+}
+
+/// Estadísticas locales de uso: tiempo total en KAZE, hoy y por web.
+/// Nunca se registra la actividad de pestañas privadas.
+#[derive(Clone, Debug, Serialize, Deserialize, Default)]
+#[serde(default)]
+pub struct UsageStats {
+    pub total_seconds: u64,
+    pub today_key: String,
+    pub today_seconds: u64,
+    pub sites: Vec<SiteUsage>,
+    pub days: Vec<UsageDay>,
+}
+
+impl UsageStats {
+    /// Suma `secs` al total, al día indicado (`YYYY-MM-DD`) y a la lista de días (máx. 60).
+    pub fn add_time(&mut self, day: &str, secs: u64) {
+        self.total_seconds += secs;
+        if self.today_key != day {
+            self.today_key = day.to_string();
+            self.today_seconds = 0;
+        }
+        self.today_seconds += secs;
+        if let Some(d) = self.days.iter_mut().find(|d| d.day == day) {
+            d.seconds += secs;
+        } else {
+            self.days.push(UsageDay { day: day.to_string(), seconds: secs });
+            self.days.sort_by(|a, b| a.day.cmp(&b.day));
+            if self.days.len() > 60 {
+                let excess = self.days.len() - 60;
+                self.days.drain(0..excess);
+            }
+        }
+    }
+
+    /// Suma `secs` a una web (host), creando su entrada si hace falta y limitando la lista.
+    pub fn add_site(&mut self, host: &str, title: &str, secs: u64, now: u64, max_sites: usize) {
+        if host.is_empty() {
+            return;
+        }
+        if let Some(site) = self.sites.iter_mut().find(|s| s.host == host) {
+            site.seconds += secs;
+            site.last_at = now;
+            if !title.trim().is_empty() {
+                site.title = title.to_string();
+            }
+        } else {
+            self.sites.push(SiteUsage {
+                host: host.to_string(),
+                title: title.to_string(),
+                seconds: secs,
+                last_at: now,
+            });
+        }
+        if self.sites.len() > max_sites {
+            self.sites.sort_by(|a, b| b.seconds.cmp(&a.seconds));
+            self.sites.truncate(max_sites);
+        }
+    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, Default)]
@@ -315,6 +400,10 @@ pub struct PersistedData {
     pub imports: Vec<ImportRecord>,
     #[serde(default)]
     pub last_cleared_at: u64,
+    #[serde(default)]
+    pub pinned_sites: Vec<PinnedSite>,
+    #[serde(default)]
+    pub usage: UsageStats,
 }
 
 impl Default for PersistedData {
@@ -337,6 +426,8 @@ impl Default for PersistedData {
             installed_extensions: Vec::new(),
             imports: Vec::new(),
             last_cleared_at: 0,
+            pinned_sites: Vec::new(),
+            usage: UsageStats::default(),
         };
         // Reserve ids for default speed dials.
         d.next_id = (d.speed_dials.iter().map(|s| s.id).max().unwrap_or(0)) + 1;
@@ -432,5 +523,42 @@ mod tests {
         let a = d.alloc_id();
         let b = d.alloc_id();
         assert_ne!(a, b);
+    }
+
+    #[test]
+    fn usage_accumulates_days_and_sites_with_limits() {
+        let mut u = UsageStats::default();
+        u.add_time("2026-12-28", 5);
+        u.add_time("2026-12-28", 7);
+        assert_eq!(u.total_seconds, 12);
+        assert_eq!(u.today_seconds, 12);
+        assert_eq!(u.days.len(), 1);
+        u.add_time("2026-12-29", 3);
+        assert_eq!(u.today_key, "2026-12-29");
+        assert_eq!(u.today_seconds, 3);
+        assert_eq!(u.days.len(), 2);
+        u.add_site("example.com", "Ejemplo", 10, 1000, 2);
+        u.add_site("github.com", "GitHub", 30, 1001, 2);
+        u.add_site("example.com", "Ejemplo 2", 25, 1002, 2);
+        assert_eq!(u.sites.len(), 2);
+        assert_eq!(u.sites.iter().find(|s| s.host == "example.com").unwrap().seconds, 35);
+        assert_eq!(u.sites.iter().find(|s| s.host == "example.com").unwrap().title, "Ejemplo 2");
+        u.add_site("reddit.com", "Reddit", 50, 1003, 2);
+        assert_eq!(u.sites.len(), 2);
+        assert!(u.sites.iter().any(|s| s.host == "reddit.com"));
+        assert!(u.sites.iter().any(|s| s.host == "example.com"));
+        assert!(!u.sites.iter().any(|s| s.host == "github.com"));
+        for i in 0..70 {
+            u.add_time(&format!("2027-{:02}-{:02}", (i / 28) + 1, (i % 28) + 1), 1);
+        }
+        assert!(u.days.len() <= 60);
+        let mut d = PersistedData::default();
+        d.usage = u;
+        d.pinned_sites.push(PinnedSite { id: 1, title: "Ejemplo".into(), url: "https://example.com".into(), created_at: 5 });
+        let text = serde_json::to_string(&d).unwrap();
+        let back: PersistedData = serde_json::from_str(&text).unwrap();
+        assert_eq!(back.usage.total_seconds, d.usage.total_seconds);
+        assert_eq!(back.pinned_sites.len(), 1);
+        assert_eq!(back.pinned_sites[0].url, "https://example.com");
     }
 }

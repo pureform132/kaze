@@ -1,0 +1,70 @@
+{
+  "results": [
+    {
+      "name": "KazeAudio disponible",
+      "ok": true,
+      "detail": "true"
+    },
+    {
+      "name": "panel Sonidos de fondo con 9 sonidos",
+      "ok": true,
+      "detail": "9"
+    },
+    {
+      "name": "paisaje Lluvia suena",
+      "ok": true,
+      "detail": "{\"id\":\"rain\",\"playing\":true,\"volume\":0.55,\"remainingSeconds\":0}"
+    },
+    {
+      "name": "cambia a Viento",
+      "ok": true,
+      "detail": "wind"
+    },
+    {
+      "name": "volumen del sonido cambia",
+      "ok": true,
+      "detail": "0.3"
+    },
+    {
+      "name": "temporizador 15 min",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "detener sonido",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Kaze.startSoundscape inicia Bosque",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Kaze.stopSoundscape detiene el sonido",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "el botón de la barra superior abre Sonidos de fondo",
+      "ok": true,
+      "detail": "sidebar=soundscapes"
+    },
+    {
+      "name": "ya no existen los paneles Air, Boosts, Respiro ni Notas",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "crear pin",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "enviar a My Flow",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "when": "2026-12-29T05:18:15.745Z"
+}

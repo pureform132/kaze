@@ -297,22 +297,12 @@ try {
   check('Nueva pestaña + URL directa carga el artículo', articleOk && active.url === `${WEB}/article` && active.title === 'Artículo KAZE', `${metrics.local_page_ms} ms · ${active?.url || ''}`);
   check('El contenido real del artículo está cargado en el motor', String(articleText).includes('Artículo KAZE'), String(articleText));
 
-  // ---------------------------------------------------------------- Eye Support (paridad Opera Air)
-  await U.ev(`(() => { const b = document.querySelector('[data-panel="boosts"]'); if (b) b.click(); return 1; })()`);
-  await U.waitFor(`Kaze.ui.sidebar === 'boosts' && !!document.getElementById('eye-card')`, 8000);
-  const eyeUi = await U.ev(`(() => { const c = document.getElementById('eye-card'); return c ? c.innerText : ''; })()`);
-  await U.ev(`document.querySelector('[data-eye-tint="gray"]').click(); 1`);
-  const eyeSet = await U.waitFor(`Kaze.state.settings.eye_tint === 'gray'`, 8000);
-  await sleep(350);
-  const eyeFilter = await evalTarget(port, '/article', `document.documentElement.style.filter || ''`);
-  check('Eye Support está en el panel Boosts y aplica filtro a la página', /Brillo/i.test(eyeUi) && /Contraste/i.test(eyeUi) && eyeSet && String(eyeFilter).includes('grayscale'), `filtro=${eyeFilter}`);
-  await U.ev(`document.getElementById('eye-reset').click(); 1`);
-  const eyeReset = await U.waitFor(`Kaze.state.settings.eye_tint === 'none' && Number(Kaze.state.settings.eye_brightness) === 100 && Number(Kaze.state.settings.eye_contrast) === 100`, 8000);
-  await sleep(300);
-  const eyeFilterOff = await evalTarget(port, '/article', `document.documentElement.style.filter || ''`);
-  check('Eye Support se restablece y quita el filtro', eyeReset && eyeFilterOff === '', `filtro=${JSON.stringify(eyeFilterOff)}`);
-  await U.ev(`document.getElementById('panel-close').click(); 1`);
-  await sleep(300);
+  // ---------------------------------------------------------------- Monte Fuji en la barra de pestañas
+  const fuji = JSON.parse(await U.ev(`JSON.stringify(window.KazeFuji ? KazeFuji.getInfo() : null)`));
+  const fujiFrames1 = fuji ? fuji.frames : 0;
+  await sleep(800);
+  const fujiFrames2 = await U.ev(`window.KazeFuji ? KazeFuji.getInfo().frames : 0`);
+  check('Monte Fuji pixel art está en la barra de pestañas y se anima', !!fuji && fuji.mounted && fuji.enabled && fuji.visible && fuji.width >= 72 && fujiFrames2 > fujiFrames1, JSON.stringify({ w: fuji?.width, h: fuji?.height, frames: `${fujiFrames1}→${fujiFrames2}` }));
 
   // ---------------------------------------------------------------- Buscar en la página
   await U.ev(`Kaze.handleShortcut('find'); 1`);
@@ -418,12 +408,10 @@ try {
   await U.ev(`document.getElementById('panel-close').click(); 1`);
   await sleep(200);
 
-  await U.ev(`(() => { const b = document.querySelector('[data-panel="notes"]'); if (b) b.click(); return 1; })()`);
-  await U.waitFor(`!!document.getElementById('note-title')`, 6000);
-  await U.ev(`(() => { const t = document.getElementById('note-title'); t.value = 'Nota manual persistente'; t.dispatchEvent(new Event('input', { bubbles: true })); const b = document.getElementById('note-body'); b.value = 'Comprobar que sigo aquí tras reiniciar KAZE.'; b.dispatchEvent(new Event('input', { bubbles: true })); document.getElementById('note-save').click(); return 1; })()`);
-  const noteOk = await U.waitFor(`Kaze.state.notes.some(n => n.title === 'Nota manual persistente')`, 8000);
-  check('Crear una nota desde el panel', noteOk, await U.ev(`Kaze.state.notes[0]?.title || ''`));
-  await U.ev(`document.getElementById('panel-close').click(); 1`);
+  // Anclar la web actual en el riel lateral (sustituye al antiguo panel de notas)
+  await U.ev(`Kaze.pinCurrentSite(); 1`);
+  const pinOk = await U.waitFor(`Kaze.state.pinned_sites.some(p => p.url === '${WEB}/second')`, 8000);
+  check('Anclar la web actual en el riel lateral', pinOk && (await U.ev(`!!document.querySelector('#rail-scroll [data-rail-site="${WEB}/second"]')`)) === true, await U.ev(`JSON.stringify(Kaze.state.pinned_sites.map(p => p.title + '|' + p.url))`));
 
   // Menú de pestaña: fijar, silenciar, duplicar y cerrar
   await U.ev(`document.getElementById('tab-new').click(); 1`);
@@ -538,7 +526,7 @@ try {
   try { saved = JSON.parse(fs.readFileSync(dataFile, 'utf8')); } catch (e) {}
   check('kaze-data.json se guarda en disco', !!saved, dataFile);
   if (saved) {
-    check('Se guardaron notas, marcadores, historial y ajustes', saved.notes.some((n) => n.title === 'Nota manual persistente') && saved.bookmarks.some((b) => b.url === `${WEB}/second`) && saved.history.length >= 3 && saved.settings.show_bookmarks_bar === true && saved.settings.search_engine === 'custom', `notas=${saved.notes.length} marcadores=${saved.bookmarks.length} historial=${saved.history.length}`);
+    check('Se guardaron sitios anclados, marcadores, historial y ajustes', (saved.pinned_sites || []).some((p) => p.url === `${WEB}/second`) && saved.bookmarks.some((b) => b.url === `${WEB}/second`) && saved.history.length >= 3 && saved.settings.show_bookmarks_bar === true && saved.settings.search_engine === 'custom', `anclados=${(saved.pinned_sites || []).length} marcadores=${saved.bookmarks.length} historial=${saved.history.length}`);
     check('La sesión guarda las pestañas, la activa y la dormida', Array.isArray(saved.session_tabs) && saved.session_tabs.length === beforeClose.length && saved.session_tabs.some((t) => t.url === activeBeforeClose.url && t.active === true) && saved.session_tabs.some((t) => t.url.endsWith('/article') && t.sleeping === true), `session_tabs=${saved.session_tabs?.length}`);
     check('Las pestañas privadas no se guardan en la sesión', saved.session_tabs.every((t) => !String(t.url).includes('/login')), '');
   }
@@ -552,7 +540,7 @@ try {
   const restored = await U.tabs();
   const restoredActive = restored.find((t) => t.url === activeBeforeClose.url);
   check('Se restauran las pestañas y la activa anterior', restoredOk && !!restoredActive, `pestañas=${restored.length} activa=${(await U.active())?.url || ''}`);
-  check('Se restauran nota, marcador, historial y ajustes', (await U.ev(`Kaze.state.notes.some(n => n.title === 'Nota manual persistente')`)) === true && (await U.ev(`Kaze.state.bookmarks.some(b => b.url === '${WEB}/second')`)) === true && (await U.ev(`Kaze.state.history.length >= 3`)) === true && (await U.ev(`Kaze.state.settings.show_bookmarks_bar === true && Kaze.state.settings.search_engine === 'custom'`)) === true, '');
+  check('Se restauran sitio anclado, marcador, historial y ajustes', (await U.ev(`Kaze.state.pinned_sites.some(p => p.url === '${WEB}/second')`)) === true && (await U.ev(`!!document.querySelector('#rail-scroll [data-rail-site="${WEB}/second"]')`)) === true && (await U.ev(`Kaze.state.bookmarks.some(b => b.url === '${WEB}/second')`)) === true && (await U.ev(`Kaze.state.history.length >= 3`)) === true && (await U.ev(`Kaze.state.settings.show_bookmarks_bar === true && Kaze.state.settings.search_engine === 'custom'`)) === true, '');
   const restoredSleeping = restored.find((t) => t.url === `${WEB}/article`);
   const sleepRestoredOk = !!restoredSleeping && restoredSleeping.sleeping === true;
   if (sleepRestoredOk) {

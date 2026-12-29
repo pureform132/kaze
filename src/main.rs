@@ -77,6 +77,8 @@ fn extra_browser_args(settings: &state::Settings) -> String {
         args.push("--disable-domain-reliability".into());
         args.push("--no-pings".into());
         args.push("--no-first-run".into());
+        // Evita consultas de SmartScreen a Microsoft al navegar: menos latencia y menos datos enviados.
+        args.push("--disable-features=msSmartScreenProtection".into());
     }
     args.join(" ")
 }
@@ -135,6 +137,7 @@ fn main() {
 
     let store = ProfileStore::load();
     let extra_args = extra_browser_args(&store.data.settings);
+    app::debug_log(&format!("browser args: {extra_args}"));
     app::debug_log("perf: store loaded");
 
     let event_loop: EventLoop<AppEvent> = EventLoopBuilder::with_user_event().build();
@@ -297,7 +300,9 @@ fn main() {
     app::debug_log("perf: window visible");
 
     event_loop.run(move |event, _elwt, control_flow| {
-        *control_flow = ControlFlow::Wait;
+        // Despierta cada 5 s para medir el tiempo de uso, volcar la sesión diferida
+        // y nada más: el resto del tiempo el bucle duerme sin consumir CPU.
+        *control_flow = ControlFlow::WaitUntil(std::time::Instant::now() + std::time::Duration::from_secs(5));
         match event {
             Event::WindowEvent {
                 event: WindowEvent::Resized(size),
@@ -374,6 +379,10 @@ fn main() {
                     }
                 }
                 *control_flow = ControlFlow::Exit;
+            }
+            Event::MainEventsCleared => {
+                app::usage_tick(&application, 5000);
+                *control_flow = ControlFlow::WaitUntil(std::time::Instant::now() + std::time::Duration::from_secs(5));
             }
             Event::UserEvent(ev) => {
                 let app = application.clone();

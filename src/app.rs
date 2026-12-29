@@ -22,9 +22,10 @@ use windows::Win32::Foundation::{CloseHandle, HWND, RECT};
 use windows::Win32::System::ProcessStatus::{GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS};
 use windows::Win32::System::Threading::{GetCurrentProcess, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_VM_READ};
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, PostMessageW, SetWindowPos, ShowWindow, HWND_TOP, SWP_NOACTIVATE, SWP_SHOWWINDOW,
+    CreateWindowExW, GetForegroundWindow, PostMessageW, SetWindowPos, ShowWindow, HWND_TOP, SWP_NOACTIVATE, SWP_SHOWWINDOW,
     SW_HIDE, SW_SHOWNA, WM_CLOSE, WS_CHILD, WS_CLIPCHILDREN, WS_CLIPSIBLINGS, WINDOW_EX_STYLE,
 };
+use std::time::Instant;
 
 pub const MAX_HISTORY: usize = 2500;
 pub const MAX_CLOSED_TABS: usize = 12;
@@ -145,6 +146,16 @@ pub struct App {
     pub saved_on_quit: bool,
     /// IDs de scripts de content scripts registrados por vista (para actualizarlos al activar/desactivar).
     pub ext_scripts: HashMap<u64, Vec<String>>,
+    /// Último tic de medición de uso (tiempo en KAZE y por web).
+    pub last_usage_tick: Option<Instant>,
+    /// La sesión cambió y debe escribirse en el siguiente ciclo (guardado diferido).
+    pub session_dirty: bool,
+    /// Tics de uso acumulados desde el último guardado en disco.
+    pub usage_dirty_ticks: u32,
+    /// Filtros de `WebResourceRequested` aplicados actualmente a las vistas.
+    pub request_filters: Vec<(String, COREWEBVIEW2_WEB_RESOURCE_CONTEXT)>,
+    /// Número de peticiones que han pasado por el filtro de KAZE (diagnóstico).
+    pub filter_hits: u64,
 }
 
 fn find_tab(a: &App, id: u64) -> Option<&Tab> {
@@ -557,6 +568,11 @@ impl App {
             clear_started: false,
             saved_on_quit: false,
             ext_scripts: HashMap::new(),
+            last_usage_tick: None,
+            session_dirty: false,
+            usage_dirty_ticks: 0,
+            request_filters: Vec::new(),
+            filter_hits: 0,
         };
         app.init_tabs(open_urls);
         app
@@ -667,9 +683,8 @@ impl App {
         let _ = self.window.set_title(&format!("{active_title} · KAZE"));
     }
 
-    pub fn save_session(&mut self) {
-        let tabs: Vec<SessionTab> = self
-            .tabs
+    fn build_session_tabs(&self) -> Vec<SessionTab> {
+        self.tabs
             .iter()
             .filter(|t| !t.private)
             .map(|t| SessionTab {
@@ -682,10 +697,29 @@ impl App {
                 resume: t.resume.clone(),
                 active: t.id == self.active_tab,
             })
-            .collect();
-        self.store.data.session_tabs = tabs;
+            .collect()
+    }
+
+    pub fn save_session(&mut self) {
+        self.store.data.session_tabs = self.build_session_tabs();
         self.store.data.active_workspace = self.active_workspace.clone();
+        self.session_dirty = false;
         let _ = self.store.save();
+    }
+
+    /// Actualiza la sesión en memoria sin tocar el disco. Se usa al terminar una
+    /// navegación para no escribir `kaze-data.json` en cada carga de página;
+    /// el guardado se hace en el siguiente tic o al cerrar.
+    pub fn touch_session(&mut self) {
+        self.store.data.session_tabs = self.build_session_tabs();
+        self.store.data.active_workspace = self.active_workspace.clone();
+        self.session_dirty = true;
+    }
+
+    pub fn flush_session(&mut self) {
+        if self.session_dirty {
+            self.save_session();
+        }
     }
 
     fn add_history(&mut self, url: &str, title: &str) {
@@ -766,12 +800,78 @@ fn bootstrap_payload(a: &App) -> Value {
         "imports": a.store.data.imports,
         "micro_functions": micro::catalog_json(&a.store.data.settings),
         "last_cleared_at": a.store.data.last_cleared_at,
+        "pinned_sites": a.store.data.pinned_sites,
+        "usage": a.store.data.usage,
     })
 }
 
 pub fn emit_bootstrap(app: &Rc<RefCell<App>>) {
     let payload = { bootstrap_payload(&app.borrow()) };
     post_to_ui(app, &payload);
+}
+
+pub const MAX_USAGE_SITES: usize = 80;
+const USAGE_SAVE_EVERY_TICKS: u32 = 12;
+
+fn local_day_key() -> String {
+    let st = unsafe { windows::Win32::System::SystemInformation::GetLocalTime() };
+    format!("{:04}-{:02}-{:02}", st.wYear, st.wMonth, st.wDay)
+}
+
+/// Tic periódico del bucle de eventos (cada ~5 s):
+/// 1. Vuelca a disco la sesión diferida si cambió (guardado diferido).
+/// 2. Si KAZE está en primer plano, la ventana no está minimizada y el usuario
+///    permite estadísticas, suma el tiempo transcurrido al total, al día y a la
+///    web activa. Las pestañas privadas y las páginas internas no registran web.
+pub fn usage_tick(app: &Rc<RefCell<App>>, min_interval_ms: u64) {
+    // `KAZE_USAGE_FORCE_FOCUS=1` es un gancho solo para pruebas automáticas
+    // (ventanas que no pueden pasar a primer plano en una sesión desatendida).
+    let focused = std::env::var_os("KAZE_USAGE_FORCE_FOCUS").is_some() || {
+        let a = app.borrow();
+        let hwnd = a.hwnd;
+        unsafe { !hwnd.0.is_null() && GetForegroundWindow() == hwnd }
+    };
+    let payload: Option<Value> = {
+        let mut a = app.borrow_mut();
+        let now_i = Instant::now();
+        let Some(last) = a.last_usage_tick else {
+            // Primer tic: solo arma el reloj, no cuenta tiempo hacia atrás.
+            a.last_usage_tick = Some(now_i);
+            return;
+        };
+        let elapsed_ms = now_i.duration_since(last).as_millis();
+        if elapsed_ms < min_interval_ms as u128 {
+            return;
+        }
+        a.last_usage_tick = Some(now_i);
+        a.flush_session();
+        if !a.store.data.settings.usage_tracking || !focused || a.window.is_minimized() {
+            return;
+        }
+        let secs = (elapsed_ms / 1000).clamp(1, 60) as u64;
+        let day = local_day_key();
+        let now = now_ms();
+        let active = a.tabs.iter().find(|t| t.id == a.active_tab).map(|t| (t.private, t.internal, t.url.clone(), t.title.clone()));
+        {
+            let usage = &mut a.store.data.usage;
+            usage.add_time(&day, secs);
+            if let Some((private, internal, url, title)) = active {
+                if !private && !internal && (url.starts_with("http://") || url.starts_with("https://")) {
+                    let host = url::host_of(&url);
+                    usage.add_site(&host, &title, secs, now, MAX_USAGE_SITES);
+                }
+            }
+        }
+        a.usage_dirty_ticks += 1;
+        if a.usage_dirty_ticks >= USAGE_SAVE_EVERY_TICKS {
+            a.usage_dirty_ticks = 0;
+            let _ = a.store.save();
+        }
+        Some(json!({"type": "usage", "usage": a.store.data.usage}))
+    };
+    if let Some(p) = payload {
+        post_to_ui(app, &p);
+    }
 }
 
 pub fn default_downloads_dir() -> PathBuf {
@@ -1027,6 +1127,7 @@ fn clear_browsing_data_async(app: &Rc<RefCell<App>>, request_id: Option<u64>) ->
         a.store.data.history.clear();
         a.store.data.downloads.retain(|d| matches!(d.state.as_str(), "downloading" | "paused"));
         a.store.data.stats.pages_visited = 0;
+        a.store.data.usage = UsageStats::default();
         a.store.data.last_cleared_at = now_ms();
         let _ = a.store.save();
     }
@@ -1057,6 +1158,7 @@ fn clear_browsing_data_async(app: &Rc<RefCell<App>>, request_id: Option<u64>) ->
         push_data(&app, "history", "history");
         push_data(&app, "downloads", "downloads");
         push_data(&app, "stats", "stats");
+        push_data(&app, "usage", "usage");
         if outcome.is_ok() {
             post_to_ui(&app, &json!({"type":"toast","kind":"success","message":"Caché, cookies e historial borrados."}));
         }
@@ -1133,6 +1235,66 @@ pub fn sync_active_tab(app: &Rc<RefCell<App>>) -> Result<(), String> {
     Ok(())
 }
 
+/// Filtros que necesita `WebResourceRequested` según el estado actual.
+///
+/// Se registra un único patrón `*` (todos los contextos) cuando hay algo que
+/// aplicar: DNT/GPC, Solo HTTPS o bloqueo de anuncios/rastreadores. Registrar un
+/// patrón por dominio sería más selectivo, pero WebView2 cuesta ~10-25 ms por
+/// llamada a `AddWebResourceRequestedFilter` (más de 2 s por vista con ~100
+/// dominios), así que se prefiere una sola llamada y un callback Rust ligero
+/// (sin reservas de memoria, cabeceras con cadenas estáticas y salida temprana
+/// para lo que no es http/https). Si todo está desactivado no se registra nada
+/// y las páginas cargan sin pasar por KAZE.
+fn desired_request_filters(settings: &Settings) -> Vec<(String, COREWEBVIEW2_WEB_RESOURCE_CONTEXT)> {
+    let needed = settings.dnt || settings.gpc || settings.https_only || settings.ad_block || settings.tracker_block;
+    if needed {
+        vec![("*".to_string(), COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL)]
+    } else {
+        Vec::new()
+    }
+}
+
+fn add_filters_to_webview(webview: &ICoreWebView2, filters: &[(String, COREWEBVIEW2_WEB_RESOURCE_CONTEXT)]) {
+    for (pat, ctx) in filters {
+        let w = engine::wide(pat);
+        unsafe {
+            let _ = webview.AddWebResourceRequestedFilter(PCWSTR(w.as_ptr()), *ctx);
+        }
+    }
+}
+
+fn install_request_filters(app: &Rc<RefCell<App>>, webview: &ICoreWebView2) {
+    let filters = {
+        let mut a = app.borrow_mut();
+        a.request_filters = desired_request_filters(&a.store.data.settings);
+        a.request_filters.clone()
+    };
+    add_filters_to_webview(webview, &filters);
+}
+
+/// Reaplica los filtros a todas las vistas si cambió la privacidad o el bloqueo.
+fn apply_request_filters(app: &Rc<RefCell<App>>) {
+    let (old, desired, views) = {
+        let mut a = app.borrow_mut();
+        let desired = desired_request_filters(&a.store.data.settings);
+        if a.request_filters == desired {
+            return;
+        }
+        let old = std::mem::replace(&mut a.request_filters, desired.clone());
+        let views: Vec<WebViewHandle> = a.views.values().cloned().collect();
+        (old, desired, views)
+    };
+    for view in views {
+        for (pat, ctx) in &old {
+            let w = engine::wide(pat);
+            unsafe {
+                let _ = view.webview.RemoveWebResourceRequestedFilter(PCWSTR(w.as_ptr()), *ctx);
+            }
+        }
+        add_filters_to_webview(&view.webview, &desired);
+    }
+}
+
 fn create_content_view(
     app: &Rc<RefCell<App>>,
     tab_id: u64,
@@ -1167,9 +1329,17 @@ fn create_content_view(
                 let _ = settings4.SetIsGeneralAutofillEnabled(true);
             }
         }
-        let _ = webview.AddWebResourceRequestedFilter(w!("*"), COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL);
     }
+    let t_handlers = std::time::Instant::now();
     install_content_handlers(app, tab_id, &view, private)?;
+    debug_log(&format!("perf: handlers installed tab={tab_id} ms={}", t_handlers.elapsed().as_millis()));
+    let t_filters = std::time::Instant::now();
+    install_request_filters(app, &webview);
+    debug_log(&format!(
+        "perf: request filters installed tab={tab_id} ms={} count={}",
+        t_filters.elapsed().as_millis(),
+        app.borrow().request_filters.len()
+    ));
     // Las extensiones se inyectan en documentos futuros de esta vista; las pestañas
     // privadas quedan libres de extensiones para no filtrar su actividad.
     if !private {
@@ -1202,7 +1372,7 @@ fn create_content_view(
         if visible {
             place_content_container(&a, a.layout.x, a.layout.y, a.layout.w, a.layout.h, true);
         }
-        let muted = a.noise_mute || a.store.data.settings.focus_mode || tab.as_ref().map(|t| t.muted).unwrap_or(false);
+        let muted = a.noise_mute || tab.as_ref().map(|t| t.muted).unwrap_or(false);
         let zoom = tab.as_ref().map(|t| t.zoom).unwrap_or(1.0);
         if let Some(v) = a.views.get(&tab_id) {
             unsafe {
@@ -1654,53 +1824,46 @@ fn install_content_handlers(
                     &WebResourceRequestedEventHandler::create(Box::new(move |_sender, args| {
                         let Some(args) = args else { return Ok(()); };
                         let Some(app) = weak.upgrade() else { return Ok(()); };
-                        let (ad_block, tracker_block, dnt, gpc, https_only, extra, exceptions, env, page_host) = {
+                        app.borrow_mut().filter_hits += 1;
+                        // Solo se leen los valores necesarios: nada de clonar listas
+                        // de ajustes en cada petición (el filtro corre en todas).
+                        let (ad_block, tracker_block, dnt, gpc, https_only) = {
                             let a = app.borrow();
                             let s = &a.store.data.settings;
-                            (
-                                s.ad_block,
-                                s.tracker_block,
-                                s.dnt,
-                                s.gpc,
-                                s.https_only,
-                                blocklist::custom_domains(&s.blocklist_extra),
-                                s.site_exceptions.clone(),
-                                a.env.clone(),
-                                find_tab(&a, tab_id).map(|t| url::host_of(&t.url)).unwrap_or_default(),
-                            )
+                            (s.ad_block, s.tracker_block, s.dnt, s.gpc, s.https_only)
                         };
                         let request = args.Request()?;
-                        let mut uri = PWSTR::null();
-                        request.Uri(&mut uri)?;
-                        let uri = engine::pwstr_to_string(uri);
 
-                        // Cabeceras de privacidad en todas las peticiones web (incluidas
-                        // subpeticiones y redirecciones que pasan por este filtro).
+                        // Cabeceras de privacidad: no necesitan leer la URI.
                         if dnt || gpc {
                             if let Ok(headers) = request.Headers() {
                                 if dnt {
-                                    let k = engine::wide("DNT");
-                                    let v = engine::wide("1");
-                                    let _ = headers.SetHeader(PCWSTR(k.as_ptr()), PCWSTR(v.as_ptr()));
+                                    let _ = headers.SetHeader(w!("DNT"), w!("1"));
                                 }
                                 if gpc {
-                                    let k = engine::wide("Sec-GPC");
-                                    let v = engine::wide("1");
-                                    let _ = headers.SetHeader(PCWSTR(k.as_ptr()), PCWSTR(v.as_ptr()));
+                                    let _ = headers.SetHeader(w!("Sec-GPC"), w!("1"));
                                 }
                             }
+                        }
+                        if !(https_only || ad_block || tracker_block) {
+                            return Ok(());
+                        }
+                        let mut uri = PWSTR::null();
+                        request.Uri(&mut uri)?;
+                        let uri = engine::pwstr_to_string(uri);
+                        if !(uri.starts_with("http://") || uri.starts_with("https://")) {
+                            return Ok(());
                         }
 
                         // Solo HTTPS: bloquea subrecursos http:// (imágenes, scripts, XHR…)
                         // que intenten romper la conexión cifrada. Los hosts locales quedan exentos.
                         if https_only && is_https_only_blocked(&uri) {
-                            let reason = engine::wide("Blocked by KAZE HTTPS-only");
-                            let headers = engine::wide("Content-Type: text/plain");
+                            let env = { app.borrow().env.clone() };
                             let response = env.CreateWebResourceResponse(
                                 None,
                                 403,
-                                PCWSTR(reason.as_ptr()),
-                                PCWSTR(headers.as_ptr()),
+                                w!("Blocked by KAZE HTTPS-only"),
+                                w!("Content-Type: text/plain"),
                             )?;
                             args.SetResponse(&response)?;
                             return Ok(());
@@ -1709,19 +1872,25 @@ fn install_content_handlers(
                         if !(ad_block || tracker_block) {
                             return Ok(());
                         }
-                        // Site exceptions are written as the website's own domain, e.g. "ejemplo.com".
-                        if exceptions.iter().any(|e| blocklist::matches_domain(&page_host, e)) {
-                            return Ok(());
-                        }
                         let host = url::host_of(&uri);
-                        if let Some(kind) = blocklist::classify(&host, ad_block, tracker_block, &extra, &[]) {
-                            let reason = engine::wide("Blocked by KAZE");
-                            let headers = engine::wide("Content-Type: text/plain");
+                        let kind = {
+                            let a = app.borrow();
+                            let s = &a.store.data.settings;
+                            let page_host = find_tab(&a, tab_id).map(|t| url::host_of(&t.url)).unwrap_or_default();
+                            // Site exceptions are written as the website's own domain, e.g. "ejemplo.com".
+                            if s.site_exceptions.iter().any(|e| blocklist::matches_domain(&page_host, e)) {
+                                None
+                            } else {
+                                blocklist::classify(&host, ad_block, tracker_block, &s.blocklist_extra, &[])
+                            }
+                        };
+                        if let Some(kind) = kind {
+                            let env = { app.borrow().env.clone() };
                             let response = env.CreateWebResourceResponse(
                                 None,
                                 403,
-                                PCWSTR(reason.as_ptr()),
-                                PCWSTR(headers.as_ptr()),
+                                w!("Blocked by KAZE"),
+                                w!("Content-Type: text/plain"),
                             )?;
                             args.SetResponse(&response)?;
                             let mut a = app.borrow_mut();
@@ -1801,9 +1970,9 @@ fn install_content_handlers(
                             if success && !is_private {
                                 a.add_history(&final_url, &final_title);
                             }
-                            // Keep the saved session up to date when the user follows links,
-                            // not only when KAZE closes.
-                            a.save_session();
+                            // Mantiene la sesión en memoria al seguir enlaces o cargar páginas;
+                            // el disco se actualiza en el siguiente tic (guardado diferido).
+                            a.touch_session();
                             tabs_payload(&a)
                         };
                         let (chrome, active_title) = {
@@ -1950,6 +2119,17 @@ fn install_content_handlers(
                             .file_name()
                             .map(|s| s.to_string_lossy().to_string())
                             .unwrap_or_else(|| "descarga".into());
+                        // Las descargas de pestañas privadas no se guardan en la lista
+                        // persistente de Descargas (igual que el resto de su actividad).
+                        let is_private = {
+                            let a = app.borrow();
+                            find_tab(&a, tab_id).map(|t| t.private).unwrap_or(false)
+                        };
+                        if is_private {
+                            debug_log(&format!("DownloadStarting private tab={tab_id} uri={uri}"));
+                            post_to_ui(&app, &json!({"type":"toast","kind":"info","message":"Descarga iniciada en una pestaña privada: no se guarda en la lista de descargas."}));
+                            return Ok(());
+                        }
                         let id = {
                             let mut a = app.borrow_mut();
                             let id = a.store.data.alloc_id();
@@ -2060,6 +2240,8 @@ fn push_data(app: &Rc<RefCell<App>>, kind: &str, field: &str) {
             "stats" => serde_json::to_value(&a.store.data.stats).unwrap_or(Value::Null),
             "imports" => serde_json::to_value(&a.store.data.imports).unwrap_or(Value::Null),
             "extensions" => extensions_public(&a.store.data.installed_extensions),
+            "usage" => serde_json::to_value(&a.store.data.usage).unwrap_or(Value::Null),
+            "pinned_sites" => serde_json::to_value(&a.store.data.pinned_sites).unwrap_or(Value::Null),
             _ => Value::Null,
         };
         (a.chrome.webview.clone(), value)
@@ -3307,12 +3489,8 @@ fn dispatch(app: &Rc<RefCell<App>>, cmd: &str, args: &Value, request_id: Option<
             if key.starts_with("eye_") {
                 apply_page_eye_all(app);
             }
-            if key == "focus_mode" {
-                let (nm, fm) = {
-                    let a = app.borrow();
-                    (a.noise_mute, a.store.data.settings.focus_mode)
-                };
-                set_all_muted(app, nm || fm);
+            if matches!(key, "ad_block" | "tracker_block" | "dnt" | "gpc" | "https_only" | "blocklist_extra") {
+                apply_request_filters(app);
             }
             push_data(app, "settings", "settings");
             let micro_now = { micro::catalog_json(&app.borrow().store.data.settings) };
@@ -3327,6 +3505,7 @@ fn dispatch(app: &Rc<RefCell<App>>, cmd: &str, args: &Value, request_id: Option<
             }
             set_all_muted(app, false);
             apply_page_eye_all(app);
+            apply_request_filters(app);
             push_data(app, "settings", "settings");
             post_to_ui(app, &json!({"type":"settings_reset"}));
             let micro_now = { micro::catalog_json(&app.borrow().store.data.settings) };
@@ -3489,12 +3668,8 @@ fn dispatch(app: &Rc<RefCell<App>>, cmd: &str, args: &Value, request_id: Option<
         }
         "noise_mute" => {
             let on = args.get("enabled").and_then(|v| v.as_bool()).unwrap_or(false);
-            let focus = {
-                let mut a = app.borrow_mut();
-                a.noise_mute = on;
-                a.store.data.settings.focus_mode
-            };
-            set_all_muted(app, on || focus);
+            app.borrow_mut().noise_mute = on;
+            set_all_muted(app, on);
             Ok(json!({"enabled": on}))
         }
         "pause_media" => {
@@ -3566,6 +3741,74 @@ fn dispatch(app: &Rc<RefCell<App>>, cmd: &str, args: &Value, request_id: Option<
             cmd.spawn().map_err(|e| format!("No se pudo abrir otra ventana: {e}"))?;
             Ok(json!(true))
         }
+        "debug_counters" => {
+            let a = app.borrow();
+            Ok(json!({
+                "filter_hits": a.filter_hits,
+                "filters": a.request_filters.len(),
+                "views": a.views.len(),
+            }))
+        }
+        "pin_site_add" => {
+            let raw_url = args.get("url").and_then(|v| v.as_str()).unwrap_or("").trim().to_string();
+            let title = args.get("title").and_then(|v| v.as_str()).unwrap_or("").trim().to_string();
+            if !(raw_url.starts_with("http://") || raw_url.starts_with("https://")) {
+                return Err("Solo se pueden anclar direcciones http:// o https://".into());
+            }
+            let (site, list) = {
+                let mut a = app.borrow_mut();
+                let now = now_ms();
+                let site = if let Some(pos) = a.store.data.pinned_sites.iter().position(|p| p.url == raw_url) {
+                    let s = &mut a.store.data.pinned_sites[pos];
+                    if !title.is_empty() {
+                        s.title = title.clone();
+                    }
+                    s.clone()
+                } else {
+                    let id = a.store.data.alloc_id();
+                    let s = PinnedSite {
+                        id,
+                        title: if title.is_empty() { url::host_of(&raw_url) } else { title },
+                        url: raw_url.clone(),
+                        created_at: now,
+                    };
+                    a.store.data.pinned_sites.push(s.clone());
+                    if a.store.data.pinned_sites.len() > 60 {
+                        a.store.data.pinned_sites.remove(0);
+                    }
+                    s
+                };
+                let _ = a.store.save();
+                (site, a.store.data.pinned_sites.clone())
+            };
+            post_to_ui(app, &json!({"type": "pinned_sites", "pinned_sites": list}));
+            Ok(json!(site))
+        }
+        "pin_site_remove" => {
+            let id = args.get("id").and_then(|v| v.as_u64()).unwrap_or(0);
+            let list = {
+                let mut a = app.borrow_mut();
+                a.store.data.pinned_sites.retain(|p| p.id != id);
+                let _ = a.store.save();
+                a.store.data.pinned_sites.clone()
+            };
+            post_to_ui(app, &json!({"type": "pinned_sites", "pinned_sites": list}));
+            Ok(json!(true))
+        }
+        "usage_list" => {
+            let usage = { app.borrow().store.data.usage.clone() };
+            Ok(json!(usage))
+        }
+        "usage_reset" => {
+            let usage = {
+                let mut a = app.borrow_mut();
+                a.store.data.usage = UsageStats::default();
+                let _ = a.store.save();
+                a.store.data.usage.clone()
+            };
+            post_to_ui(app, &json!({"type": "usage", "usage": usage}));
+            Ok(json!(usage))
+        }
         "micro_list" => {
             let catalog = { micro::catalog_json(&app.borrow().store.data.settings) };
             Ok(catalog)
@@ -3576,17 +3819,12 @@ fn dispatch(app: &Rc<RefCell<App>>, cmd: &str, args: &Value, request_id: Option<
                 .get("enabled")
                 .and_then(|v| v.as_bool())
                 .ok_or_else(|| "Falta el estado del interruptor".to_string())?;
-            let (catalog, focus_mode) = {
+            let catalog = {
                 let mut a = app.borrow_mut();
                 micro::apply_toggle(&mut a.store.data.settings, micro_id, enabled)?;
                 let _ = a.store.save();
-                let focus_mode = if micro_id == "focus_mode" { Some(a.store.data.settings.focus_mode) } else { None };
-                (micro::catalog_json(&a.store.data.settings), focus_mode)
+                micro::catalog_json(&a.store.data.settings)
             };
-            if let Some(fm) = focus_mode {
-                let nm = { app.borrow().noise_mute };
-                set_all_muted(app, nm || fm);
-            }
             push_data(app, "settings", "settings");
             post_to_ui(app, &json!({"type":"micro_functions","micro_functions": catalog.clone()}));
             Ok(catalog)

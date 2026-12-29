@@ -1,7 +1,8 @@
 # Ejecuta las suites E2E existentes contra un KAZE.exe release con un perfil aislado por suite.
 # Uso: powershell -ExecutionPolicy Bypass -File scripts\dev\run-release-suites.ps1
-# La suite 0.3.0 (scripts\dev\v03-check.mjs) se ejecuta aparte porque arranca y cierra
-# sus propios procesos KAZE con perfiles temporales:
+# Las suites 0.3.0/0.4.0 (scripts\dev\v03-check.mjs y scripts\dev\v04-check.mjs) se ejecutan
+# aparte porque arrancan y cierran sus propios procesos KAZE con perfiles temporales:
+#   node scripts\dev\v04-check.mjs dist\KAZE.exe research\v04-check-result.json
 #   node scripts\dev\v03-check.mjs dist\KAZE.exe research\v03-check-result.json
 param([string]$Exe = "")
 $ErrorActionPreference = 'Continue'
@@ -14,11 +15,11 @@ New-Item -ItemType Directory -Force (Split-Path -Parent $tmpExe) | Out-Null
 Copy-Item $Exe $tmpExe -Force
 
 $suites = @(
-  @{ name = 'features';   file = 'scripts\dev\features-check.mjs';   log = 'research\logs-release-0.3.0-features.txt' },
-  @{ name = 'navigation'; file = 'scripts\dev\navigation-check.mjs'; log = 'research\logs-release-0.3.0-navigation.txt' },
-  @{ name = 'ai';         file = 'scripts\dev\ai-check.mjs';         log = 'research\logs-release-0.3.0-ai.txt' },
-  @{ name = 'air';        file = 'scripts\dev\air-check.mjs';        log = 'research\logs-release-0.3.0-air.txt' },
-  @{ name = 'misc';       file = 'scripts\dev\misc-check.mjs';       log = 'research\logs-release-0.3.0-misc.txt' }
+  @{ name = 'features';   file = 'scripts\dev\features-check.mjs';   log = 'research\logs-release-0.4.0-features.txt' },
+  @{ name = 'navigation'; file = 'scripts\dev\navigation-check.mjs'; log = 'research\logs-release-0.4.0-navigation.txt' },
+  @{ name = 'ai';         file = 'scripts\dev\ai-check.mjs';         log = 'research\logs-release-0.4.0-ai.txt' },
+  @{ name = 'sound';      file = 'scripts\dev\sound-check.mjs';      log = 'research\logs-release-0.4.0-sound.txt' },
+  @{ name = 'misc';       file = 'scripts\dev\misc-check.mjs';       log = 'research\logs-release-0.4.0-misc.txt' }
 )
 
 foreach ($s in $suites) {

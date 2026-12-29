@@ -14,7 +14,8 @@
   if (typeof window === 'undefined' || typeof document === 'undefined') return;
 
   var TAU = Math.PI * 2;
-  var FPS = 30;
+  // 15 fps bastan para un vaivén suave y consumen mucho menos GPU que 30 en equipos modestos.
+  var FPS = 15;
   var FRAME_MS = 1000 / FPS;
   var MAX_LEAVES = 110;
   var MAX_STREAKS = 64;
@@ -1403,7 +1404,9 @@
 
   function tick(ts) {
     state.raf = 0;
-    if (!state.mounted || !state.enabled || !state.motion || document.hidden) {
+    // Se pausa si la ventana no tiene el foco (otra app delante) o está oculta:
+    // no gasta GPU/CPU dibujando una escena que nadie está mirando.
+    if (!state.mounted || !state.enabled || !state.motion || document.hidden || !document.hasFocus()) {
       state.running = false;
       return;
     }
@@ -1559,6 +1562,13 @@
     canvas.style.display = state.enabled ? '' : 'none';
     window.addEventListener('resize', onResize);
     document.addEventListener('visibilitychange', onVisibilityChange);
+    if (!state.focusBound) {
+      state.focusBound = true;
+      window.addEventListener('focus', function () {
+        if (state.mounted && state.enabled && state.motion && !document.hidden) startLoop();
+      });
+      window.addEventListener('blur', function () { stopLoop(); });
+    }
     // Reinicia partículas y ráfagas para una escena limpia.
     for (var i = 0; i < MAX_LEAVES; i++) leaves[i].active = false;
     for (var j = 0; j < MAX_STREAKS; j++) streaks[j].active = false;

@@ -1,6 +1,6 @@
-// Genera las capturas de las novedades de KAZE 0.3.0 con la interfaz real (CDP),
-// en un perfil aislado con datos de ejemplo y perfiles sintéticos de importación.
-// Uso: node scripts/dev/gallery-v03.mjs [carpeta_destino]
+// Genera las capturas de KAZE 0.4.0 con la interfaz real (CDP), en un perfil
+// aislado con datos de ejemplo y perfiles sintéticos de importación.
+// Uso: node scripts/dev/gallery-v04.mjs [carpeta_destino] [exe]
 import { spawn } from 'node:child_process';
 import { connect, sleep, waitForApp, exceptions } from '../cdp-client.mjs';
 import fs from 'node:fs';
@@ -12,11 +12,11 @@ import { DatabaseSync } from 'node:sqlite';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..', '..');
-const EXE = process.argv[3] || process.env.KAZE_EXE || path.join(ROOT, 'dist', 'KAZE.exe');
 const outDir = process.argv[2] || path.join(ROOT, 'docs', 'screenshots');
+const EXE = process.argv[3] || process.env.KAZE_EXE || path.join(ROOT, 'dist', 'KAZE.exe');
 fs.mkdirSync(outDir, { recursive: true });
 
-const BASE = path.join(os.tmpdir(), 'kaze-gallery-v03-' + Date.now().toString(36));
+const BASE = path.join(os.tmpdir(), 'kaze-gallery-v04-' + Date.now().toString(36));
 const ROAMING = path.join(BASE, 'Roaming');
 const LOCAL = path.join(BASE, 'Local');
 const IMP_LOCAL = path.join(BASE, 'ImportLocal');
@@ -33,9 +33,9 @@ fs.writeFileSync(path.join(EXT_DIR, 'manifest.json'), JSON.stringify({
 }, null, 2));
 fs.writeFileSync(path.join(EXT_DIR, 'content.js'), `document.documentElement.setAttribute('data-lector-sereno', '1');`);
 fs.writeFileSync(path.join(EXT_DIR, 'content.css'), `/* Lector sereno */`);
-fs.writeFileSync(path.join(EXT_DIR, 'popup.html'), `<!doctype html><html lang="es"><body style="font:13px Segoe UI,sans-serif;padding:12px"><h3 style="margin:0 0 6px">Lector sereno</h3><p style="margin:0;color:#5c777e">Tu extensión ligera funciona en KAZE.</p></body></html>`);
+fs.writeFileSync(path.join(EXT_DIR, 'popup.html'), `<!doctype html><html lang="es"><body style="font:13px Segoe UI,sans-serif;padding:12px"><h3 style="margin:0 0 6px">Lector sereno</h3><p style="margin:0 0 6px;color:#5c777e">Tu extensión ligera funciona en KAZE.</p></body></html>`);
 
-// Perfil sintético de Chrome (solo para la captura del panel)
+// Perfil sintético de Chrome para la captura del panel Importar
 const chromeDir = path.join(IMP_LOCAL, 'Google', 'Chrome', 'User Data', 'Default');
 fs.mkdirSync(path.join(chromeDir, 'Extensions', 'lectorsereno', '1.0.0'), { recursive: true });
 {
@@ -86,7 +86,7 @@ async function targetList(port) { return (await (await fetch(`http://127.0.0.1:$
 
 const port = await freePort();
 const child = spawn(EXE, [], {
-  env: { ...process.env, APPDATA: ROAMING, LOCALAPPDATA: LOCAL, KAZE_IMPORT_LOCALAPPDATA: IMP_LOCAL, KAZE_IMPORT_APPDATA: IMP_ROAMING, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port}`, KAZE_DEBUG: '1' },
+  env: { ...process.env, APPDATA: ROAMING, LOCALAPPDATA: LOCAL, KAZE_IMPORT_LOCALAPPDATA: IMP_LOCAL, KAZE_IMPORT_APPDATA: IMP_ROAMING, KAZE_USAGE_FORCE_FOCUS: '1', WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port}`, KAZE_DEBUG: '1' },
   stdio: 'ignore', windowsHide: false,
 });
 let c = null;
@@ -101,35 +101,64 @@ const wait = (ms) => sleep(ms);
 const shot = async (name) => { await c.screenshot(path.join(outDir, name)); console.log('shot', name); };
 const waitFor = async (expr, timeout = 20000) => { const start = Date.now(); while (Date.now() - start < timeout) { if (await ev(expr)) return true; await wait(200); } return false; };
 
+await waitFor(`Kaze.state.ready`, 10000);
 await ev(`Kaze.closeSidebar(); 1`);
-await wait(800);
-
-// 17 · Panel Micro-funciones
-await ev(`Kaze.openSidebar('micro'); 1`);
-await waitFor(`document.querySelectorAll('.micro-card').length === 30`, 8000);
-await wait(700);
-await shot('17-micro-functions.png');
-await ev(`document.querySelector('[data-micro-filter="Pestañas"]').click(); 1`);
 await wait(600);
-await shot('18-micro-functions-tabs.png');
-await ev(`document.querySelector('[data-micro-filter="all"]').click(); 1`);
-await wait(300);
-
-// 19 · Extensiones (instalando la extensión de ejemplo)
+// Datos de ejemplo: sitios anclados y una extensión
+for (const [url, title] of [['https://github.com', 'GitHub'], ['https://developer.mozilla.org', 'MDN'], ['https://news.ycombinator.com', 'Hacker News']]) {
+  await ev(`Kaze.send('pin_site_add', {url: ${JSON.stringify(url)}, title: ${JSON.stringify(title)}}).catch(() => null)`);
+  await wait(250);
+}
+await ev(`Kaze.openSidebar('usage'); 1`);
+await waitFor(`Kaze.state.usage.some ? false : Kaze.state.usage.total_seconds >= 12`, 25000);
+// Simula tiempo en un par de webs para que el panel y la base de uso tengan datos representativos
+await ev(`(() => {
+  const u = Kaze.state.usage;
+  const now = Date.now();
+  u.days = [6, 5, 4, 3, 2, 1, 0].map((d, i) => { const dt = new Date(now - d * 86400000); const key = dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0') + '-' + String(dt.getDate()).padStart(2, '0'); return { day: key, seconds: [900, 2400, 1500, 3600, 2100, 3200, Math.max(60, u.today_seconds)][i] }; });
+  u.sites = [
+    { host: 'github.com', title: 'GitHub', seconds: 5400, last_at: now },
+    { host: 'youtube.com', title: 'YouTube', seconds: 3900, last_at: now },
+    { host: 'developer.mozilla.org', title: 'MDN Web Docs', seconds: 2700, last_at: now },
+    { host: 'news.ycombinator.com', title: 'Hacker News', seconds: 1200, last_at: now },
+    { host: 'chromewebstore.google.com', title: 'Chrome Web Store', seconds: 600, last_at: now }
+  ];
+  u.total_seconds = 18000; u.today_seconds = 2700;
+  Kaze.renderPanel();
+  return 1;
+})()`);
+await wait(500);
+await shot('23-usage-panel.png');
+await ev(`Kaze.closeSidebar(); 1`);
+await wait(400);
 await ev(`Kaze.send('extension_install', {input: ${JSON.stringify(EXT_DIR)}}).catch(() => null)`);
 await waitFor(`Kaze.state.extensions.length >= 1`, 15000);
+await wait(700);
+await shot('01-start.png');
+await shot('17-start-fuji.png');
+
+await ev(`Kaze.openSidebar('pinned'); 1`);
+await wait(900);
+await shot('22-pinned-panel.png');
+
+await ev(`Kaze.openSidebar('micro'); 1`);
+await waitFor(`document.querySelectorAll('.micro-card').length === 21`, 8000);
+await wait(700);
+await shot('18-micro-functions.png');
+
 await ev(`Kaze.openSidebar('extensions'); 1`);
-await waitFor(`document.querySelectorAll('.ext-card').length >= 1`, 8000);
 await wait(700);
 await shot('19-extensions-panel.png');
 
-// 20 · Importar datos
 await ev(`Kaze.openSidebar('import'); 1`);
 await waitFor(`Kaze.ui.importState.scanned === true && document.querySelectorAll('.import-profile').length >= 2`, 20000);
 await wait(800);
 await shot('20-import-panel.png');
 
-// 21 · Paleta de comandos
+await ev(`Kaze.openSidebar('soundscapes'); 1`);
+await wait(700);
+await shot('24-soundscapes.png');
+
 await ev(`Kaze.closeSidebar(); 1`);
 await wait(300);
 await ev(`Kaze.openCommandPalette(); 1`);
@@ -138,28 +167,44 @@ await shot('21-command-palette.png');
 await ev(`Kaze.closeCommandPalette(); 1`);
 await wait(250);
 
-// 22 · Aviso de pausa
-await ev(`Kaze.showBreakReminder(); 1`);
-await wait(450);
-await shot('22-break-reminder.png');
-await ev(`Kaze.hideBreakReminder(); 1`);
-await wait(200);
-
-// 23 · Configuración → Privacidad (0.3.0)
 await ev(`Kaze.runMicroAction('settings:privacy'); 1`);
 await waitFor(`Kaze.ui.settingsSection === 'privacy' && (document.getElementById('internal-view')?.innerText || '').includes('Do Not Track (DNT)')`, 10000);
 await wait(700);
-await shot('23-settings-privacy-v03.png');
+await shot('08-settings-privacy.png');
+await shot('25-settings-privacy-v04.png');
 
-// 24 · Modo enfoque
-await ev(`Kaze.closeSidebar(); Kaze.goInternal('start'); 1`);
-await waitFor(`Kaze.state.tabs.some(t => t.id === Kaze.state.active_tab && t.url === 'kaze://start')`, 8000);
-await wait(500);
-await ev(`Kaze.send('micro_set', {id: 'focus_mode', enabled: true})`);
-await waitFor(`document.body.classList.contains('focus-mode')`, 6000);
+// Ficha real de Chrome Web Store con el botón «Añadir a KAZE» en la barra
+await ev(`Kaze.send('tab_new', {url: 'https://chromewebstore.google.com/detail/i-dont-care-about-cookies/fihnjjcciajhdojfnbdddfaoknhalnja', activate: true})`);
+const cwsChip = await waitFor(`(() => { const b = document.getElementById('cws-install-btn'); return !!b && !b.classList.contains('hidden'); })()`, 20000);
+if (cwsChip) { await wait(800); await shot('26-cws-add-to-kaze.png'); }
+
+// Resto de páginas internas y ajustes (capturas actualizadas de 0.4.0)
+await ev(`Kaze.send('tab_new', {url: 'kaze://settings', activate: true})`);
+await waitFor(`!!document.getElementById('internal-view') && (document.getElementById('internal-view').innerText || '').includes('Configuración')`, 10000);
+await ev(`Kaze.ui.settingsSection = 'look'; Kaze.renderInternal(); 1`);
 await wait(700);
-await shot('24-focus-mode.png');
-await ev(`Kaze.send('micro_set', {id: 'focus_mode', enabled: false})`);
+await shot('07-settings-appearance.png');
+await ev(`Kaze.ui.settingsSection = 'performance'; Kaze.renderInternal(); 1`);
+await wait(700);
+await shot('09-settings-performance.png');
+await ev(`Kaze.ui.settingsSection = 'shortcuts'; Kaze.renderInternal(); 1`);
+await wait(700);
+await shot('10-settings-shortcuts.png');
+await ev(`Kaze.ui.settingsSection = 'about'; Kaze.renderInternal(); 1`);
+await wait(700);
+await shot('11-about.png');
+await ev(`Kaze.send('setting_set', {key: 'theme', value: 'dark'})`);
+await waitFor(`document.documentElement.getAttribute('data-theme') === 'dark'`, 5000);
+await ev(`Kaze.goInternal('start'); 1`);
+await waitFor(`Kaze.state.tabs.some(t => t.id === Kaze.state.active_tab && t.url === 'kaze://start')`, 8000);
+await wait(900);
+await shot('12-start-dark.png');
+await ev(`Kaze.send('setting_set', {key: 'theme', value: 'light'})`);
+await waitFor(`document.documentElement.getAttribute('data-theme') === 'light'`, 5000);
+await ev(`(() => { Kaze.openAddress(); const i = document.getElementById('address-input'); i.value = 'bonsái'; i.dispatchEvent(new Event('input', { bubbles: true })); return 1; })()`);
+await wait(500);
+await shot('13-address-overlay.png');
+await ev(`Kaze.closeAddress(); 1`);
 
 console.log('exceptions:', JSON.stringify(exceptions(c.events).filter((x) => !/favicon/i.test(x))));
 try { await ev(`document.getElementById('win-close').click(); 1`); } catch (e) {}

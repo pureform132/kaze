@@ -1,0 +1,15 @@
+PASS · KazeAudio disponible · true
+PASS · panel Sonidos de fondo con 9 sonidos · 9
+PASS · paisaje Lluvia suena · {"id":"rain","playing":true,"volume":0.55,"remainingSeconds":0}
+PASS · cambia a Viento · wind
+PASS · volumen del sonido cambia · 0.3
+PASS · temporizador 15 min
+PASS · detener sonido
+PASS · Kaze.startSoundscape inicia Bosque
+PASS · Kaze.stopSoundscape detiene el sonido
+PASS · el botón de la barra superior abre Sonidos de fondo · sidebar=soundscapes
+PASS · ya no existen los paneles Air, Boosts, Respiro ni Notas
+PASS · crear pin
+PASS · enviar a My Flow
+EXCEPTIONS: []
+SUMMARY: 13/13 passed

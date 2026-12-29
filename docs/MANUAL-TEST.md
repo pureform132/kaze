@@ -1,7 +1,8 @@
-# Prueba manual de KAZE
+# Prueba manual de KAZE 0.4.0
 
 Esta es la prueba de aceptación «como usuario real»: recorre lo que hace alguien que usa KAZE a diario
-(abrir, buscar, leer, dormir pestañas, iniciar sesión, descargar, cerrar y volver al día siguiente).
+(abrir, buscar, leer, dormir pestañas, anclar webs, instalar una extensión desde Chrome Web Store,
+iniciar sesión, descargar, cerrar y volver al día siguiente).
 Existe en dos formas equivalentes:
 
 1. **Lista manual** (para una persona, sección a sección).
@@ -13,6 +14,10 @@ La lista automatizada **no usa mocks del puente**: pulsa botones reales de la in
 de direcciones, navega con WebView2, lee el DOM de las páginas cargadas, comprueba la RAM que mide Rust y
 reinicia el proceso. Usa un `APPDATA`/`LOCALAPPDATA` temporal, así que no toca tus datos personales.
 
+Las novedades de 0.4.0 (limpieza de funciones, sitios anclados, extensiones en el riel, instalación desde
+Chrome Web Store, Uso de KAZE, incógnito y Monte Fuji) se cubren con `scripts/dev/v04-check.mjs`
+(evidencia en [`docs/TESTING.md`](TESTING.md)).
+
 ---
 
 ## 1. Cómo ejecutar la versión automatizada
@@ -22,13 +27,13 @@ generar el vídeo de prueba; si no está, se salta únicamente la comprobación 
 
 ```powershell
 cd "C:\Users\DAMSRIS NIBAL\Downloads\KAZE"
-cmd /c "node scripts\dev\manual-e2e.mjs dist\KAZE.exe research\manual-e2e-release.json > research\logs-manual-release.txt 2>&1"
+cmd /c "node scripts\dev\manual-e2e.mjs dist\KAZE.exe research\manual-e2e-release-0.4.0.json > research\logs-manual-release-0.4.0.txt 2>&1"
 echo %ERRORLEVEL%
 ```
 
 - Código de salida `0` = todas las comprobaciones superadas.
-- Resultado estructurado: `research/manual-e2e-release.json` (`passed`, `total`, `metrics`, `results[]`).
-- Salida literal completa: `research/logs-manual-release.txt`.
+- Resultado estructurado: `research\manual-e2e-release-0.4.0.json` (`passed`, `total`, `metrics`, `results[]`).
+- Salida literal completa: `research\logs-manual-release-0.4.0.txt`.
 
 ---
 
@@ -37,111 +42,108 @@ echo %ERRORLEVEL%
 ### A. Primer inicio y cobertura de pantalla
 | # | Paso | Resultado esperado |
 |---|---|---|
-| A1 | Borra (o aísla) `%APPDATA%\KAZE` y abre `KAZE.exe`. | Aparece la portada `kaze://start` con el bonsái animado. La interfaz responde en pocos segundos. |
+| A1 | Borra (o aísla) `%APPDATA%\KAZE` y abre `KAZE.exe`. | Aparece la portada `kaze://start` con el bonsái animado y el Monte Fuji pixel art en el hueco libre de la barra de pestañas. La interfaz responde en pocos segundos. |
 | A2 | Mira el borde superior de la ventana. | No hay ninguna franja blanca: el fondo del bonsái ocupa el 100 % de la ventana (`top: 0`, `height: 100vh`). |
 | A3 | Escribe `bonsai viento` en la barra de direcciones y pulsa `Enter`. | Se abre la búsqueda (motor configurado) y la página real es visible, no el cartel de carga. |
 
 ### B. Navegación normal
 | # | Paso | Resultado esperado |
 |---|---|---|
-| B1 | Pulsa `+` (nueva pestaña), escribe una URL (`https://…` o dominio) y pulsa `Enter`. | La nueva pestaña muestra la página web real; el título de la pestaña y la barra de direcciones se actualizan. |
+| B1 | Pulsa `+` (nueva pestaña), escribe una URL y pulsa `Enter`. | La nueva pestaña muestra la página web real; el título de la pestaña y la barra de direcciones se actualizan. |
 | B2 | Haz clic en un enlace de la misma pestaña, pulsa Atrás y luego Adelante. | Vuelve a la página anterior y regresa a la siguiente sin perder la pestaña. |
 | B3 | Pulsa Recargar. | La página se recarga y sigue visible. |
-| B4 | Escribe en Google (`google.com` o el buscador por defecto) y busca algo. | Google carga y muestra resultados. |
-| B5 | Abre `youtube.com`. | YouTube carga y muestra su interfaz. Si la red aborta la primera conexión, recargar una vez lo resuelve (la prueba automática lo hace). |
-| B6 | Entra en una web con contraseña, inicia sesión, cierra KAZE y vuelve a abrirlo. Vuelve a esa web. | La sesión (cookie) sigue iniciada; no hay que volver a entrar. |
+| B4 | Busca en Google (`Ctrl+L`, escribe la búsqueda y `Enter`). | Google carga y muestra resultados. |
+| B5 | Abre `youtube.com`. | YouTube carga y muestra su interfaz. La primera conexión puede abortarse por la red (error 9); recargar una vez lo resuelve. |
+| B6 | Entra en una web con contraseña, inicia sesión, cierra KAZE y vuelve a abrirlo. Vuelve a esa web. | La sesión (cookie) sigue iniciada. |
 
-### C. RAM por pestaña y modo Sleep
+### C. RAM por pestaña, modo Sleep y animaciones de pestañas
 | # | Paso | Resultado esperado |
 |---|---|---|
-| C1 | Con una web abierta, deja el cursor sobre su pestaña. | Aparece una tarjeta flotante con el título, `RAM` en MB reales (mayor que 0) y el botón `Dormir`. |
-| C2 | En una página con scroll, campos y un vídeo, escribe en un campo, baja y avanza el vídeo (p. ej. 5 s). | El vídeo está en esa posición y el scroll abajo. |
-| C3 | Pulsa `Dormir` en la tarjeta de la pestaña. | La pestaña sigue abierta con su título y URL, aparece una insignia de luna, la tarjeta muestra `Dormida · 0 MB`, la página activa muestra «Pestaña en reposo» y la RAM de su vista baja a 0. |
-| C4 | Pulsa `Reanudar pestaña` (o la pestaña). | La página se recarga y se restauran el scroll, los valores de los campos y la posición del vídeo. Vuelve a consumir RAM real. |
-| C5 | Duerme una pestaña, cierra KAZE y vuelve a abrirlo. | La pestaña sigue dormida; al pulsarla se reanuda. |
+| C1 | Con una web abierta, deja el cursor sobre su pestaña. | Aparece una tarjeta flotante con el título, `RAM` en MB reales y el botón `Dormir`. |
+| C2 | En una página con scroll, campos y un vídeo, escribe en un campo, baja y avanza el vídeo. | El vídeo está en esa posición y el scroll abajo. |
+| C3 | Pulsa `Dormir` en la tarjeta de la pestaña. | La pestaña sigue abierta con su título y URL, aparece la insignia de luna, la tarjeta muestra `Dormida · 0 MB` y la página activa muestra «Pestaña en reposo». |
+| C4 | Pulsa `Reanudar pestaña` (o la pestaña). | La página se recarga y se restauran el scroll, los valores de los campos y la posición del vídeo. |
+| C5 | Abre una pestaña nueva, cambia entre pestañas y cierra una. | La nueva entra con animación, la activa late suavemente y la cerrada se pliega antes de desaparecer. Desactiva «Animaciones de pestañas» en Configuración → Apariencia y repite: sin animación. |
 | C6 | En Configuración → Rendimiento, cambia entre Ultra ligero / Equilibrado / Completo. | El número de vistas vivas cambia; en Equilibrado y Completo el hover muestra la RAM de cada pestaña viva por separado. |
 
-### D. Pestañas, acceso y biblioteca
+### D. Pestañas, acceso, biblioteca y modo incógnito
 | # | Paso | Resultado esperado |
 |---|---|---|
 | D1 | Añade marcador con la estrella (`Ctrl+D`). Activa «Barra de marcadores» en Configuración → Apariencia. | El marcador aparece en la barra debajo de la dirección y al pulsarlo navega. |
 | D2 | Abre el panel Historial. | Aparecen las visitas reales. |
-| D3 | Abre Notas, crea una nota y ciérrala. | La nota aparece en la lista al instante. |
-| D4 | Abre el Menú: Fijar, Silenciar, Duplicar, Dormir. | Las pestañas cambian de estado correctamente (iconos/insignias) y duplicar crea una nueva. |
-| D5 | En una web con «Entrar con Google» o `window.open` de acceso, pulsa el botón. | Se abre una ventana popup real de WebView2 que conserva `window.opener`; al terminar, la página principal recibe la respuesta y completa el acceso. |
-| D6 | Enlace con `target="_blank"`. | Se abre como nueva pestaña de KAZE. |
-| D7 | Descarga un archivo. | Aparece en el panel Descargas; el archivo existe en `Descargas` con el contenido correcto. Mientras descarga se puede pausar, reanudar o cancelar. |
-| D8 | Crea una pestaña privada (`Ctrl+Shift+N`), inicia sesión en una web y ciérrala. | La web funciona dentro de la pestaña privada; la pestaña privada no se guarda en la sesión. |
+| D3 | Abre el Menú: Fijar, Silenciar, Duplicar, Dormir. | Las pestañas cambian de estado correctamente (iconos/insignias) y duplicar crea una nueva. |
+| D4 | En una web con «Entrar con Google» o `window.open` de acceso, pulsa el botón. | Se abre una ventana popup real de WebView2 que conserva `window.opener`; al terminar, la página principal recibe la respuesta. |
+| D5 | Enlace con `target="_blank"`. | Se abre como nueva pestaña de KAZE. |
+| D6 | Descarga un archivo. | Aparece en el panel Descargas; el archivo existe en `Descargas` con el contenido correcto. |
+| D7 | Crea una pestaña privada (`Ctrl+Shift+N`), inicia sesión en una web y ciérrala. | La web funciona dentro de la pestaña privada; la pestaña privada no deja historial ni uso, no ejecuta extensiones y no se guarda en la sesión. La sesión normal no ve esas cookies. |
+| D8 | Reinicia KAZE y abre otra pestaña privada en la misma web. | No conserva la sesión de la pestaña privada anterior (InPrivate se limpia al cerrar el proceso). La sesión normal sí sigue iniciada. |
 
 ### E. Persistencia y reinicio
 | # | Paso | Resultado esperado |
 |---|---|---|
-| E1 | Con varias pestañas abiertas, una de ellas dormida y otra activa, cierra KAZE y vuelve a abrirlo. | Se restauran las pestañas, la activa anterior, la pestaña dormida, los marcadores, el historial, las notas y los ajustes. |
-| E2 | Comprueba `%APPDATA%\KAZE\kaze-data.json`. | Existe, es JSON legible y contiene `settings`, `bookmarks`, `history`, `notes`, `downloads`, `session_tabs` y `stats`. Se guarda de forma atómica y deja copia `.bak`. |
+| E1 | Con varias pestañas abiertas, una de ellas dormida y otra activa, cierra KAZE y vuelve a abrirlo. | Se restauran las pestañas, la activa anterior, la dormida, los marcadores, el historial, los sitios anclados y los ajustes. |
+| E2 | Comprueba `%APPDATA%\KAZE\kaze-data.json`. | Existe, es JSON legible y contiene `settings`, `bookmarks`, `history`, `pinned_sites`, `usage`, `installed_extensions`, `downloads`, `session_tabs` y `stats`. Se guarda de forma atómica y deja copia `.bak`. |
 | E3 | Inicia sesión en una web, cierra y reabre KAZE (mismo perfil) y vuelve a esa web. | La cookie persiste y la sesión sigue iniciada. |
-| E4 | Abre un enlace `http://…` o `https://…` desde Windows con KAZE como predeterminado (Configuración → Privacidad → Apps predeterminadas → KAZE). | Windows abre KAZE con la URL. El registro en `HKCU` se hace desde KAZE; la elección final la confirma Windows. |
+| E4 | Abre un enlace `http://…` o `https://…` desde Windows con KAZE como predeterminado (Configuración → Privacidad → Apps predeterminadas → KAZE). | Windows abre KAZE con la URL. |
 
-### F. Air / Boosts / Eye Support
+### F. Sonidos de fondo y limpieza de funciones
 | # | Paso | Resultado esperado |
 |---|---|---|
-| F1 | Abre Air → Boosts → Eye Support, mueve Brillo/Contraste y elige «Blanco y negro». | La página activa cambia al instante y el ajuste se guarda. «Restablecer vista» lo deja normal. |
-| F2 | Prueba Light Mute, Noise Mute, respiración y un paisaje sonoro. | Luz atenuada, audio silenciado, orbe de respiración animado y sonido sintetizado funcionando. |
+| F1 | Abre Sonidos de fondo desde el riel o el botón de la barra superior y pulsa Lluvia. | Suena la lluvia sintetizada; aparece «Sonando ahora», el ecualizador, el volumen y el temporizador. Al pulsar Detener se para. |
+| F2 | Revisa el riel, el menú y la portada. | No existen Air, Boosts, Respiro ni Notas; solo queda Sonidos de fondo de aquel bloque. Los accesos de la portada son «Sonidos de fondo», «Anclar web actual» y «Mi uso». |
+| F3 | Abre Micro-funciones. | Hay 21 tarjetas (Sonido 1, Pestañas 10, Privacidad 10) y «21 / 21 implementadas». No aparecen respiración, Head Cleanse, binaurales, Light/Noise Mute, Eye Support ni Modo enfoque. |
 
-### G. Novedades 0.3.0
+### G. Sitios anclados, extensiones en el riel y Chrome Web Store
 | # | Paso | Resultado esperado |
 |---|---|---|
-| G1 | Arrastra un enlace desde otra pestaña, otro navegador o una app y suéltalo sobre la barra de pestañas. | La barra se resalta con «Suelta aquí para abrir como pestaña nueva» y al soltar se abre una pestaña nueva con esa URL. Si sueltas varias URLs a la vez se abre una pestaña por enlace. |
-| G2 | Arrastra una pestaña para reordenarla. | Aparece una línea de inserción y la pestaña queda en la nueva posición. |
-| G3 | Abre el panel Micro-funciones desde el riel. | Se ven **30 tarjetas** (10 Bienestar, 10 Pestañas, 10 Privacidad) y el contador «30 / 30 implementadas». Los filtros de categoría dejan 10 cada uno. |
-| G4 | Activa «Pausa consciente programada», cambia el intervalo y pulsa «Silenciar todo» o «Light Mute». | El aviso flotante aparece con «Respirar» / «Luego»; Light Mute atenúa la página y se quita al pulsar de nuevo; los interruptores siguen activos tras reiniciar. |
-| G5 | Activa «Modo enfoque». | Desaparecen el riel y la barra de marcadores, el audio se silencia y aparece «Salir de enfoque» en la barra superior; al pulsarlo se restaura todo. |
-| G6 | Abre Extensiones, pega la ruta de una carpeta desempaquetada con `manifest.json` (o un `.zip`/`.crx`, o un ID/URL de Chrome Web Store) y pulsa Instalar. | La extensión aparece con su nombre, versión, número de content scripts, popup sí/no, permisos y nota de compatibilidad real. La página local donde coincida `matches` recibe su JS y CSS; «Abrir popup» muestra el popup en un diálogo aislado. |
-| G7 | En Extensiones desactiva la extensión y recarga una página que coincida. | Deja de inyectarse su JS/CSS. Al volver a activarla se inyecta de nuevo en páginas nuevas. El botón «Quitar» pide confirmación y la elimina. |
-| G8 | Abre Importar datos. | Se listan los perfiles detectados de Chrome/Edge/Brave/Opera/Vivaldi/Firefox con su ruta, historial, marcadores y extensiones. Al importar aparecen los marcadores, el historial y las extensiones locales en KAZE; reimportar no duplica nada. |
-| G9 | Pulsa `Ctrl+Shift+P`, escribe el nombre de una pestaña o un comando y pulsa `Enter`. | La paleta filtra al instante, ejecuta el comando o activa la pestaña y se cierra; `Escape` la cierra. |
-| G10 | Abre una pestaña nueva, cambia entre pestañas y cierra una pestaña. | La pestaña nueva entra con animación, la activa late suavemente y la cerrada se pliega antes de desaparecer. En Configuración → Apariencia, desactiva «Animaciones de pestañas» y repite: todo cambia sin animación. |
-| G11 | Configuración → Privacidad: comprueba DNT, GPC y Solo HTTPS; pulsa «Borrar datos ahora» y confirma. | Las cabeceras `DNT: 1` y `Sec-GPC: 1` llegan al servidor; «Solo HTTPS» sube `http://example.com` a `https://example.com` sin bloquear localhost; tras borrar, historial y descargas quedan vacíos, se conservan marcadores y extensiones y se muestra la última limpieza. |
+| G1 | Con una web abierta, pulsa «Anclar web actual» en la portada (o el panel Sitios anclados → «Anclar pestaña actual»). | La web aparece como botón con su letra en el riel lateral y en el panel «Sitios anclados». |
+| G2 | Reinicia KAZE. | El sitio anclado sigue en el riel; al pulsarlo se abre en una pestaña nueva. |
+| G3 | Añade un sitio a mano desde el panel (nombre + URL) y quita otro con la papelera. | Se añade y se elimina correctamente; el riel se actualiza al instante. |
+| G4 | Instala una extensión (carpeta local o `.crx`/`.zip` desde el panel Extensiones). | Aparece en la lista con compatibilidad real y como botón en el riel. Pulsar su botón del riel abre su popup (o avisa si no tiene). |
+| G5 | Entra en una ficha de extensión en `chromewebstore.google.com`. | En la barra de direcciones aparece el botón **«Añadir a KAZE»**. Al pulsarlo se descarga el CRX de la tienda y se instala; se muestra su compatibilidad real (p. ej. «Parcial» si usa service worker). |
+| G6 | Desactiva una extensión en el panel Extensiones. | Desaparece del riel, deja de inyectarse en páginas nuevas y su CSS se retira. Al reactivarla vuelve al riel y a inyectarse. |
 
-La versión automatizada de esta sección es `scripts/dev/v03-check.mjs` (ver [`docs/TESTING.md`](TESTING.md)).
+### H. Uso de KAZE
+| # | Paso | Resultado esperado |
+|---|---|---|
+| H1 | Navega unos segundos por una web y abre Uso de KAZE. | Se ve el tiempo total, el tiempo de hoy, la gráfica de 7 días y la web con su tiempo, barra y porcentaje. |
+| H2 | Abre una pestaña privada y espera unos segundos. | El tiempo total sigue contando, pero la web visitada en privado no aparece en la lista de webs. |
+| H3 | Desactiva «Estadísticas de uso locales» en Configuración → Privacidad. | El contador se congela; el panel lo avisa. Al reactivarlo vuelve a contar. |
+| H4 | Pulsa «Restablecer estadísticas» y confirma. | El contador vuelve a 0 y el panel muestra el estado vacío. |
+| H5 | Pulsa «Borrar datos ahora» en Configuración → Privacidad. | Además de caché, cookies e historial, se borran las estadísticas de uso; marcadores y extensiones se conservan. |
+
+### I. Monte Fuji en la barra de pestañas
+| # | Paso | Resultado esperado |
+|---|---|---|
+| I1 | Abre KAZE con pocas pestañas. | En el hueco libre de la barra se ve la animación pixel art del Monte Fuji: cielo, sol/luna, bruma, montaña nevada, pinos meciéndose y nieve. |
+| I2 | Abre muchos pestañas hasta que el hueco sea mínimo. | La animación se oculta sola cuando no cabe y las pestañas se ven bien. |
+| I3 | Desactiva «Monte Fuji en la barra de pestañas» en Configuración → Apariencia (o activa «Reducir movimiento»). | La animación desaparece y la barra queda como antes. Al reactivarla vuelve. |
+| I4 | Abre la paleta (`Ctrl+Shift+P`), un panel lateral o el popup de una extensión. | La ventana/overlay queda por encima de la animación sin romper nada; al cerrarla, el Fuji sigue ahí. |
+| I5 | Arrastra la ventana desde el hueco del Fuji. | La ventana se mueve con normalidad (el lienzo no captura el ratón). |
 
 ---
 
 ## 3. Qué comprueba exactamente `manual-e2e.mjs`
 
-El script imprime una línea `PASS`/`FAIL` por comprobación y genera `manual-e2e-result.json`:
+El script imprime una línea `PASS`/`FAIL` por comprobación y genera `manual-e2e-release-0.4.0.json`:
 
 - Arranque e interfaz lista; portada inicial; lienzo del bonsái a tamaño completo (sin franja superior).
+- Monte Fuji: canvas montado, visible y con frames avanzando.
 - Búsqueda desde la barra de direcciones con un motor local de prueba y renderizado real de la página de resultados.
 - Nueva pestaña + URL directa; carga de artículo local y comprobación del DOM real dentro del WebView2 de contenido.
-- Eye Support: apertura del panel Boosts, cambio a «Blanco y negro», filtro aplicado en la página y restablecimiento.
-- Find (`Ctrl+F`): encuentra texto en la página y la vista de contenido queda justo 50 px debajo de la barra de búsqueda (sin el hueco de 104 px).
-- RAM por pestaña: hover sobre la pestaña, tarjeta visible con `RAM` y `MB`, memoria del renderizador > 0, dos pestañas vivas medidas por separado en modo Equilibrado, modo `Dormir` y vuelta a 0 MB.
+- Find (`Ctrl+F`): encuentra texto y la vista de contenido queda justo 50 px debajo de la barra.
+- RAM por pestaña: hover, memoria del renderizador > 0, dos pestañas vivas medidas por separado, `Dormir` y vuelta a 0 MB.
 - Sleep: la pestaña no se cierra ni pierde título/URL, pantalla «Pestaña en reposo», reanudación con RAM > 0 y restauración de scroll, campos y posición de vídeo.
 - Navegación: enlace en la misma pestaña, Atrás, Adelante y Recargar.
 - Marcador con estrella, activación de la barra de marcadores desde Configuración y navegación desde ella.
-- Panel Historial, creación de nota, Menú (fijar, silenciar, duplicar), cierre de pestaña.
+- Panel Historial, **anclar la web actual en el riel lateral**, Menú (fijar, silenciar, duplicar), cierre de pestaña.
 - Popup OAuth real (`window.open` con tamaño) con `window.opener` y `postMessage`; `target="_blank"` como pestaña de KAZE.
 - Login real por `POST` con cookie; descarga real y verificación del archivo; pestaña privada con login aislado.
-- Cierre de KAZE, lectura de `kaze-data.json` (notas, marcadores, historial, ajustes, sesión, pestaña dormida, sin privadas).
-- Segundo arranque: restauración de pestañas/activa/dormida, datos y cookie de sesión.
-- Google y YouTube reales (con reintento de recarga si la red aborta la primera conexión).
+- Cierre de KAZE, lectura de `kaze-data.json` (sitios anclados, marcadores, historial, ajustes, sesión, pestaña dormida, sin privadas).
+- Segundo arranque: restauración de pestañas/activa/dormida, sitio anclado en el riel, datos y cookie de sesión.
+- Google y YouTube reales (con reintento de recarga si la red aborta la primera conexión; el texto visible de YouTube se espera hasta 45 s).
 - Cero excepciones JavaScript en la interfaz en ambas sesiones.
 
 ### Evidencia de la última ejecución release
 
-Ejecutada el 28/12/2026 sobre `dist/KAZE.exe` (release 0.3.0, 4 450 816 bytes,
-SHA-256 `755E4EB0CADC4EB366B8C3FFE5A284F7C49034D556FD663985A62C277BD90D44`):
-
-```
-EXIT=0
-RESUMEN: 49/49 comprobaciones superadas
-MÉTRICAS: {"startup_ms":6411,"local_page_ms":2775,"wake_ms":3207,"restart_ms":3824}
-```
-
-- Salida literal completa (49 líneas `PASS`, 0 `FAIL`): `research/logs-manual-release-0.3.0.txt`
-- Resultado estructurado (`passed: 49`, `total: 49`): `research/manual-e2e-release-0.3.0.json`
-- La salida completa también está en `docs/TESTING.md`.
-
-### Prueba específica de 0.3.0
-
-Las novedades de 0.3.0 (30 micro-funciones, extensiones ligeras, importación desde otros navegadores, arrastrar URLs a la barra de pestañas, paleta de comandos, animaciones de pestañas, DNT/GPC, Solo HTTPS, borrar datos y persistencia tras reiniciar) están cubiertas además por `scripts/dev/v03-check.mjs` (**116/116** en release 0.3.0; ver [`docs/TESTING.md`](TESTING.md)).
+Resultado final en `research/logs-manual-release-0.4.0.txt` y `research/manual-e2e-release-0.4.0.json` (ver [`docs/TESTING.md`](TESTING.md) para la salida literal completa y el binario probado).

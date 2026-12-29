@@ -1,0 +1,102 @@
+/* KAZE 0.4.0 · Monte Fuji en la barra de pestañas, sitios anclados y extensiones
+   en el riel, uso del navegador y botón de instalación de Chrome Web Store */
+
+/* ---------------------------------------------------------------- Monte Fuji en la barra */
+.tabstrip-space { position: relative; overflow: hidden; }
+#fuji-canvas {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  display: block; pointer-events: none;
+  image-rendering: pixelated;
+}
+body.no-fuji #fuji-canvas,
+html[data-fuji="off"] #fuji-canvas { display: none; }
+
+/* ---------------------------------------------------------------- Riel: iconos de sitios y extensiones */
+.rail-glyph {
+  width: 26px; height: 26px; border-radius: 9px; flex: none;
+  display: grid; place-items: center;
+  font-family: var(--font-display); font-size: 10.5px; font-weight: 700; letter-spacing: 0;
+  color: var(--accent-ink);
+  background: linear-gradient(140deg, var(--accent-soft), rgba(255, 255, 255, .65));
+  border: 1px solid rgba(255, 255, 255, .55);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45);
+}
+html[data-theme="dark"] .rail-glyph { border-color: rgba(255, 255, 255, .14); }
+.rail-glyph.tone-moss { background: linear-gradient(140deg, #d6e8dd, #f6fbf7); color: #35604e; }
+.rail-glyph.tone-sakura { background: linear-gradient(140deg, #f2dedd, #fdf7f6); color: #8a5558; }
+.rail-glyph.tone-glacier { background: linear-gradient(140deg, #d6e7f2, #fbfdfd); color: #3b6381; }
+.rail-glyph.tone-sand { background: linear-gradient(140deg, #ece1d2, #fbf7f1); color: #6d573d; }
+.rail-glyph.tone-ink { background: linear-gradient(140deg, #d6e2e5, #f6fafb); color: #273f47; }
+.rail-glyph.ext {
+  border-radius: 9px; color: #fff; border-color: transparent;
+  background: linear-gradient(140deg, #3f7e8e, #7cb6c2);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35);
+}
+.rail-glyph.ext.tone-moss { background: linear-gradient(140deg, #4d7b68, #8db4a1); color: #fff; }
+.rail-glyph.ext.tone-sakura { background: linear-gradient(140deg, #a96b6c, #d9a5a3); color: #fff; }
+.rail-glyph.ext.tone-glacier { background: linear-gradient(140deg, #4b7ea6, #91bbd8); color: #fff; }
+.rail-glyph.ext.tone-sand { background: linear-gradient(140deg, #907757, #c5ad8d); color: #fff; }
+.rail-glyph.ext.tone-ink { background: linear-gradient(140deg, #243b44, #58717a); color: #fff; }
+.rail-glyph-btn { width: 38px; height: 38px; }
+.rail-add-btn { color: var(--ink-2); border: 1px dashed var(--line-strong); }
+.rail-add-btn:hover { color: var(--ink-0); }
+
+.pin-current-url { margin-top: 8px; font-family: var(--font-mono); font-size: 9.5px; color: var(--ink-3); word-break: break-all; line-height: 1.45; }
+
+/* ---------------------------------------------------------------- Chrome Web Store en la barra de direcciones */
+.cws-install-btn {
+  height: 28px; padding: 0 11px 0 8px; margin-right: 2px;
+  border-radius: 999px; flex: none;
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 11px; font-weight: 680; letter-spacing: .005em;
+  color: #fff;
+  background: linear-gradient(135deg, var(--accent-strong), var(--accent));
+  box-shadow: 0 10px 20px -12px var(--accent-glow), inset 0 1px 0 rgba(255, 255, 255, .28);
+  transition: transform .22s var(--ease-wind), opacity .2s, box-shadow .22s;
+  white-space: nowrap;
+}
+.cws-install-btn:hover { transform: translateY(-1px); box-shadow: 0 14px 24px -12px var(--accent-glow); }
+.cws-install-btn:active { transform: scale(.95); }
+.cws-install-btn:disabled { opacity: .68; cursor: default; transform: none; }
+.cws-install-btn .k-icon { width: 15px; height: 15px; }
+
+/* ---------------------------------------------------------------- Panel Uso de KAZE */
+.usage-hero {
+  position: relative; overflow: hidden;
+  padding: 16px 16px 14px;
+  margin-bottom: 10px;
+  border-radius: 22px;
+  background: linear-gradient(140deg, rgba(79, 147, 166, .22), rgba(var(--glass-tint), .62) 62%, rgba(111, 151, 133, .18));
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--shadow-soft), var(--shadow-inset);
+}
+.usage-kicker { font-family: var(--font-mono); font-size: 9.5px; letter-spacing: .16em; text-transform: uppercase; color: var(--accent-ink); }
+.usage-total { font-family: var(--font-display); font-size: 32px; font-weight: 600; letter-spacing: -.04em; line-height: 1.05; margin-top: 6px; color: var(--ink-0); }
+.usage-sub { font-size: 11px; color: var(--ink-2); margin-top: 3px; }
+.usage-sub b { color: var(--ink-0); }
+.usage-days { display: flex; align-items: flex-end; gap: 6px; height: 54px; margin-top: 12px; }
+.usage-day { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 3px; min-width: 0; }
+.usage-day i { display: block; width: 100%; max-width: 22px; border-radius: 6px 6px 3px 3px; background: linear-gradient(180deg, var(--accent), var(--accent-strong)); opacity: .9; transition: height .3s var(--ease-wind); }
+.usage-day.is-empty i { background: rgba(90, 120, 128, .22); }
+.usage-day span { font-family: var(--font-mono); font-size: 9px; color: var(--ink-3); }
+.usage-days-legend { font-size: 10px; color: var(--ink-3); margin-top: 6px; }
+.usage-sites { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+.usage-site {
+  padding: 10px 11px; border-radius: 16px;
+  background: rgba(var(--glass-tint), .42);
+  border: 1px solid var(--glass-border);
+  transition: background .2s, transform .22s var(--ease-wind);
+}
+.usage-site:hover { background: rgba(var(--glass-tint), .66); transform: translateY(-1px); }
+.usage-site-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.usage-host { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 680; color: var(--ink-0); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.usage-host .k-icon { color: var(--accent-strong); flex: none; }
+.usage-time { font-family: var(--font-mono); font-size: 10.5px; font-weight: 600; color: var(--accent-ink); flex: none; }
+.usage-bar { height: 5px; border-radius: 999px; background: rgba(90, 120, 128, .18); overflow: hidden; margin-top: 6px; }
+.usage-bar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--accent), var(--accent-strong)); }
+.usage-site-sub { margin-top: 4px; font-size: 10px; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.usage-actions .panel-card-desc { margin-bottom: 8px; }
+
+/* ---------------------------------------------------------------- Ajustes extra */
+.cws-card .row { margin-top: 2px; }
+.setting-row .field.tiny { width: 86px; }

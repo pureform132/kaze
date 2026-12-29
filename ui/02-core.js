@@ -18,7 +18,7 @@
     memory: { working_set_mb: 0, private_mb: 0, peak_mb: 0 },
     tabMemory: {},
     views: 0,
-    version: '0.3.0',
+    version: '0.4.0',
     engine_version: '',
     paths: {},
     noise_mute: false,
@@ -29,6 +29,8 @@
     imports: [],
     micro_functions: { total: 0, implemented: 0, categories: {}, items: [] },
     last_cleared_at: 0,
+    pinned_sites: [],
+    usage: { total_seconds: 0, today_key: '', today_seconds: 0, sites: [], days: [] },
   };
   Kaze.ui = {
     sidebar: null,
@@ -159,6 +161,17 @@
     return Kaze.formatDate(ts);
   };
 
+  // Tiempo de uso legible: 45 s · 12 min · 2 h 5 min
+  Kaze.formatUsage = function (seconds) {
+    let s = Math.max(0, Math.round(Number(seconds) || 0));
+    if (s < 60) return s + ' s';
+    const m = Math.floor(s / 60);
+    if (m < 60) return m + ' min';
+    const h = Math.floor(m / 60);
+    const rest = m % 60;
+    return rest ? h + ' h ' + rest + ' min' : h + ' h';
+  };
+
   Kaze.cap = function (s) { return s ? s.charAt(0).toUpperCase() + s.slice(1) : s; };
 
   Kaze.effectiveTheme = function () {
@@ -204,10 +217,18 @@
     }
     document.body.classList.toggle('no-bonsai', s.bonsai === false);
     document.body.classList.toggle('is-private', Kaze.isPrivate());
-    document.body.classList.toggle('focus-mode', !!s.focus_mode);
-    if (Kaze.syncFocusModeUi) Kaze.syncFocusModeUi();
-    if (Kaze.syncBreakReminder) Kaze.syncBreakReminder();
+    document.body.classList.toggle('no-fuji', s.fuji === false);
+    if (KazeFujiApi()) {
+      KazeFujiApi().setTheme(theme);
+      KazeFujiApi().setMotion(!motionOff);
+      KazeFujiApi().setWind(Number(s.wind_level != null ? s.wind_level : 2));
+      KazeFujiApi().setEnabled(s.fuji !== false && !motionOff);
+    }
   };
+
+  function KazeFujiApi() {
+    return window.KazeFuji || null;
+  }
 
   Kaze.reportLayout = function () {
     const slot = document.getElementById('content-slot');

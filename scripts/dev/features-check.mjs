@@ -26,12 +26,11 @@ const activeTab = async () => { const s = await tabState(); return s.tabs.find((
 await evalv(`Kaze.closeSidebar(); Kaze.navigate('kaze://start'); 1`);
 await wait(700);
 
-// 1. Notes: create from panel form
-await evalv(`Kaze.openSidebar('notes'); 1`);
-await wait(350);
-await evalv(`(() => { document.querySelector('#note-title').value='Idea de prueba'; document.querySelector('#note-title').dispatchEvent(new Event('input',{bubbles:true})); document.querySelector('#note-body').value='El viento mueve el bonsái.'; document.querySelector('#note-body').dispatchEvent(new Event('input',{bubbles:true})); document.querySelector('#note-save').click(); return 1; })()`);
-await waitFor(`Kaze.state.notes.length >= 1 && Kaze.state.notes[0].title === 'Idea de prueba'`, 8000);
-check('nota creada desde el panel', (await evalv(`Kaze.state.notes.length`)) >= 1 && (await evalv(`Kaze.state.notes[0].title`)) === 'Idea de prueba', await evalv(`Kaze.state.notes[0]?.title || ''`));
+// 1. Pinned site: add and see it in the sidebar rail
+const pinRes = JSON.parse(await evalv(`Kaze.send('pin_site_add', {url: 'https://example.com/', title: 'Ejemplo'}).then(r => JSON.stringify(r))`));
+await waitFor(`Kaze.state.pinned_sites.some(p => p.url === 'https://example.com/')`, 8000);
+const pinInRail = await evalv(`!!document.querySelector('#rail-scroll [data-rail-site="https://example.com/"]')`);
+check('sitio anclado creado y visible en el riel', pinRes && pinRes.id > 0 && pinInRail === true, await evalv(`JSON.stringify(Kaze.state.pinned_sites.map(p => p.title + '|' + p.url))`));
 await evalv(`Kaze.closeSidebar(); 1`);
 
 // 2. External navigation from the address bar UI

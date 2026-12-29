@@ -35,14 +35,15 @@
     addMatches(Kaze.state.history || [], 'history', raw ? 6 : 6);
     addMatches(Kaze.state.bookmarks || [], 'bookmark', raw ? 4 : 4);
     if (!raw && out.length === 0) {
-      out.push({ kind: 'internal', title: 'Abrir Air', url: 'kaze://air', icon: 'air', tag: 'KAZE' });
-      out.push({ kind: 'internal', title: 'Abrir Boosts', url: 'kaze://boosts', icon: 'boosts', tag: 'KAZE' });
-      out.push({ kind: 'internal', title: 'Abrir Sonidos', url: 'kaze://soundscapes', icon: 'soundscapes', tag: 'KAZE' });
+      out.push({ kind: 'internal', title: 'Abrir Sonidos de fondo', url: 'kaze://soundscapes', icon: 'soundscapes', tag: 'KAZE' });
+      out.push({ kind: 'internal', title: 'Abrir Sitios anclados', url: 'kaze://pinned', icon: 'pin', tag: 'KAZE' });
+      out.push({ kind: 'internal', title: 'Abrir Uso de KAZE', url: 'kaze://usage', icon: 'activity', tag: 'KAZE' });
+      out.push({ kind: 'internal', title: 'Abrir Extensiones', url: 'kaze://extensions', icon: 'puzzle', tag: 'KAZE' });
       out.push({ kind: 'internal', title: 'Abrir Configuración', url: 'kaze://settings', icon: 'settings', tag: 'KAZE' });
     }
     if (raw) {
       // Also match internal routes by name
-      const internalMatches = [['air', 'Abrir Air'], ['boosts', 'Abrir Boosts'], ['break', 'Tomar un respiro'], ['soundscapes', 'Abrir Sonidos'], ['notes', 'Abrir Notas'], ['settings', 'Abrir Configuración'], ['about', 'Acerca de KAZE']].filter(([r]) => r.indexOf(q) !== -1 || q.indexOf(r) !== -1);
+      const internalMatches = [['soundscapes', 'Abrir Sonidos de fondo'], ['pinned', 'Abrir Sitios anclados'], ['usage', 'Abrir Uso de KAZE'], ['extensions', 'Abrir Extensiones'], ['micro', 'Abrir Micro-funciones'], ['import', 'Importar datos'], ['settings', 'Abrir Configuración'], ['about', 'Acerca de KAZE']].filter(([r]) => r.indexOf(q) !== -1 || q.indexOf(r) !== -1);
       internalMatches.slice(0, 2).forEach(([r, title]) => out.push({ kind: 'internal', title: title, url: 'kaze://' + r, icon: Kaze.routeIcon(r), tag: 'KAZE' }));
     }
     return out;

@@ -1,0 +1,533 @@
+{
+  "exe": "C:\\Users\\DAMSRIS NIBAL\\Downloads\\KAZE\\dist\\KAZE.exe",
+  "when": "2026-12-29T05:14:18.078Z",
+  "passed": 105,
+  "total": 105,
+  "results": [
+    {
+      "name": "0.4.0: arranque con la interfaz lista",
+      "ok": true,
+      "detail": "5258 ms"
+    },
+    {
+      "name": "0.4.0: versión mostrada por el backend",
+      "ok": true,
+      "detail": "0.4.0"
+    },
+    {
+      "name": "catálogo de micro-funciones: 21 elementos",
+      "ok": true,
+      "detail": "total=21 items=21"
+    },
+    {
+      "name": "catálogo: 21 implementadas",
+      "ok": true,
+      "detail": "implemented=21"
+    },
+    {
+      "name": "catálogo: 1 Sonido / 10 Pestañas / 10 Privacidad",
+      "ok": true,
+      "detail": "{\"Pestañas\":10,\"Privacidad\":10,\"Sonido\":1}"
+    },
+    {
+      "name": "catálogo: nombres únicos y en español",
+      "ok": true,
+      "detail": "Sonidos de fondo | Dormir pestañas (Sleep) | Deshacer cierre de pestaña | Duplicar pestaña | Fijar y silenciar pestañas | Limpieza de pestañas | Animaciones de pestañas | Soltar enlaces en la barra de pestañas | Restaurar sesión anterior | Espacios de trabajo | Paleta de comandos y pestañas | Importar datos de otro navegador | Bloqueo de anuncios | Bloqueo de rastreadores | Do Not Track + Global Privacy Control | Solo HTTPS | Limpiar datos al cerrar | Limpiar caché y cookies ahora | Pestañas privadas (InPrivate) | Proxy propio | Extensiones ligeras"
+    },
+    {
+      "name": "panel Micro-funciones dibuja las 21 tarjetas",
+      "ok": true,
+      "detail": "21"
+    },
+    {
+      "name": "panel Micro-funciones muestra 21/21 implementadas",
+      "ok": true,
+      "detail": "21\n/ 21 implementadas"
+    },
+    {
+      "name": "filtro Sonido deja 1 micro-función",
+      "ok": true,
+      "detail": "1"
+    },
+    {
+      "name": "filtro Pestañas deja 10 micro-funciones",
+      "ok": true,
+      "detail": "10"
+    },
+    {
+      "name": "interruptor de micro-función: Bloq. anuncios se desactiva y persiste en el backend",
+      "ok": true,
+      "detail": "ad_block=false"
+    },
+    {
+      "name": "interruptor de micro-función: Bloq. anuncios se vuelve a activar",
+      "ok": true,
+      "detail": "ad_block=true"
+    },
+    {
+      "name": "micro-función «DNT + GPC» lleva a Configuración → Privacidad",
+      "ok": true,
+      "detail": "section=privacy"
+    },
+    {
+      "name": "Ctrl+Shift+P abre la paleta de comandos",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "la paleta lista pestañas y comandos",
+      "ok": true,
+      "detail": "items=28"
+    },
+    {
+      "name": "la paleta filtra al escribir",
+      "ok": true,
+      "detail": "[\"Micro-funciones\"]"
+    },
+    {
+      "name": "Enter ejecuta el comando seleccionado (Extensiones) y cierra la paleta",
+      "ok": true,
+      "detail": "sidebar=extensions"
+    },
+    {
+      "name": "Escape cierra la paleta",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Ctrl+Shift+P de nuevo (abierta) la cierra",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "animaciones de pestañas activas por defecto",
+      "ok": true,
+      "detail": "on"
+    },
+    {
+      "name": "animación al abrir pestaña en segundo plano (tab-enter)",
+      "ok": true,
+      "detail": "[\"add:1:tab\",\"add:2:tab active\",\"add:3:tab tab-enter\"]"
+    },
+    {
+      "name": "animación al cambiar de pestaña (just-activated)",
+      "ok": true,
+      "detail": "[\"add:2:tab\",\"cls:3:tab active just-activated\",\"cls:3:tab active just-activated\",\"add:3:tab active just-activated\"]"
+    },
+    {
+      "name": "animación al cerrar pestaña (closing)",
+      "ok": true,
+      "detail": "[\"cls:3:tab active just-activated closing\"]"
+    },
+    {
+      "name": "la pestaña cerrada se elimina del estado tras la animación",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "ajuste «Animaciones de pestañas» desactivado",
+      "ok": true,
+      "detail": "data-tab-motion=off"
+    },
+    {
+      "name": "sin animación: ni tab-enter ni closing",
+      "ok": true,
+      "detail": "[\"cls:2:tab active\",\"add:1:tab\",\"add:2:tab active\"]"
+    },
+    {
+      "name": "arrastrar un enlace sobre la barra muestra la zona de soltar",
+      "ok": true,
+      "detail": "prevent=true hint=Suelta aquí para abrir como pestaña nueva"
+    },
+    {
+      "name": "dragover se cancela para aceptar el enlace",
+      "ok": true,
+      "detail": "true"
+    },
+    {
+      "name": "soltar una URL (text/uri-list) la abre como pestaña nueva",
+      "ok": true,
+      "detail": "tabs=3"
+    },
+    {
+      "name": "tras soltar se oculta la pista y se limpia la zona",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "la pestaña soltada queda activa",
+      "ok": true,
+      "detail": "http://127.0.0.1:53269/drop?n=1"
+    },
+    {
+      "name": "soltar una lista de URLs abre una pestaña por enlace",
+      "ok": true,
+      "detail": "tabs=5 activa=http://127.0.0.1:53269/drop?n=3"
+    },
+    {
+      "name": "soltar un enlace HTML (<a href>) lo abre como pestaña",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "soltar formato Firefox (text/x-moz-url) lo abre como pestaña",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "soltar texto sin URL no abre pestañas",
+      "ok": true,
+      "detail": "antes=7 despues=7"
+    },
+    {
+      "name": "soltar más enlaces de los previstos abre varias pestañas",
+      "ok": true,
+      "detail": "antes=2 ahora=7"
+    },
+    {
+      "name": "normalización de URLs soltadas: https, descarta javascript: y deduplica",
+      "ok": true,
+      "detail": "[\"https://www.example.com\",\"http://example.com/a\"]"
+    },
+    {
+      "name": "arrastrar una pestaña muestra la línea de inserción",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "arrastrar una pestaña la reordena en KAZE",
+      "ok": true,
+      "detail": "orden=2,5,6,7,8,9,1"
+    },
+    {
+      "name": "panel Extensiones: estado vacío honesto",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "panel Extensiones: explica límites reales",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "extensiones: ruta inválida muestra el error en el panel",
+      "ok": true,
+      "detail": "Error: No se pudo instalar la extensión: No se encontró esa ruta y no parece un ID de Chrome Web Store ni una URL válida"
+    },
+    {
+      "name": "extensiones: instalar carpeta desempaquetada desde el panel",
+      "ok": true,
+      "detail": "{\"id\":\"mlopnfjipnopngjicoopnhjifaopniji\",\"source\":\"folder\",\"blocks\":1,\"popup\":true}"
+    },
+    {
+      "name": "extensiones: detecta content script, popup y compatibilidad",
+      "ok": true,
+      "detail": "1 · popup=true · Compatible: scripts de contenido y/o popup"
+    },
+    {
+      "name": "extensiones: tarjeta dibujada en el panel",
+      "ok": true,
+      "detail": "K KAZE Test Ext v1.2.3 Manifest v3 · C:\\Users\\DAMSRIS NIBAL\\AppData\\Local\\Temp\\kaze-v03-my8932s7\\fixtures\\folder-ext KAZ"
+    },
+    {
+      "name": "página de prueba de extensión cargada",
+      "ok": true,
+      "detail": "Ext Test"
+    },
+    {
+      "name": "content script JS se inyecta en la página",
+      "ok": true,
+      "detail": "kaze-test-ext"
+    },
+    {
+      "name": "content script JS crea el marcador y CSS se aplica",
+      "ok": true,
+      "detail": "{\"text\":\"ext:kaze-test-ext\",\"color\":\"rgb(1, 2, 3)\",\"styles\":1}"
+    },
+    {
+      "name": "las pestañas privadas no ejecutan extensiones",
+      "ok": true,
+      "detail": "{\"attr\":null,\"marker\":false,\"styles\":0}"
+    },
+    {
+      "name": "extensiones: el popup se abre en un diálogo con iframe aislado",
+      "ok": true,
+      "detail": "allow-scripts allow-forms allow-modals"
+    },
+    {
+      "name": "extensiones: el popup ejecuta su JS con chrome.storage y recibe el primer valor",
+      "ok": true,
+      "detail": "{\"source\":\"kaze-ext-popup\",\"type\":\"probe\",\"event\":\"loaded\",\"count\":1,\"extId\":\"mlopnfjipnopngjicoopnhjifaopniji\",\"manifestName\":\"KAZE Test Ext\"}"
+    },
+    {
+      "name": "extensiones: chrome.tabs.create del popup abre una pestaña nueva",
+      "ok": true,
+      "detail": "activa=http://127.0.0.1:53269/ext-target"
+    },
+    {
+      "name": "extensiones: tras abrir la URL el popup se cierra",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "extensiones: el almacenamiento del popup persiste al reabrirlo en la sesión",
+      "ok": true,
+      "detail": "[1,null,2]"
+    },
+    {
+      "name": "extensiones: el botón de cerrar oculta el popup",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "extensiones: instalar un .zip local",
+      "ok": true,
+      "detail": "{\"id\":\"hfingjopeeingiopnjinglopkhingkop\",\"blocks\":1,\"popup\":false}"
+    },
+    {
+      "name": "extensiones: sin popup no muestra botón de popup",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "extensiones: instalar un .crx local",
+      "ok": true,
+      "detail": "{\"name\":\"KAZE CRX Ext\",\"version\":\"3.1.0\",\"popup\":true,\"blocks\":0}"
+    },
+    {
+      "name": "extensiones: hay 3 extensiones instaladas",
+      "ok": true,
+      "detail": "total=3"
+    },
+    {
+      "name": "panel Extensiones abierto con las 3 tarjetas",
+      "ok": true,
+      "detail": "sidebar=extensions"
+    },
+    {
+      "name": "extensiones: desactivar desde la tarjeta",
+      "ok": true,
+      "detail": "{\"found\":true,\"cls\":\"switch on\",\"sidebar\":\"extensions\"}"
+    },
+    {
+      "name": "extensión desactivada: no se inyecta en páginas nuevas y la otra sigue activa",
+      "ok": true,
+      "detail": "{\"testMarkers\":0,\"testStyles\":0,\"zipMarkers\":1}"
+    },
+    {
+      "name": "extensiones: reactivar desde la tarjeta",
+      "ok": true,
+      "detail": "{\"found\":true,\"cls\":\"switch \",\"sidebar\":\"extensions\"} enabled=true"
+    },
+    {
+      "name": "extensión reactivada: vuelve a inyectarse en páginas nuevas",
+      "ok": true,
+      "detail": "marcadores=1"
+    },
+    {
+      "name": "extensiones: quitar pide confirmación",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "extensiones: quitar elimina la extensión",
+      "ok": true,
+      "detail": "total=2"
+    },
+    {
+      "name": "importar: detecta los perfiles sintéticos de Chrome y Firefox",
+      "ok": true,
+      "detail": "Google Chrome/Default/h=true/b=true/e=2 · Mozilla Firefox/kaze-test.default/h=true/b=true/e=1"
+    },
+    {
+      "name": "importar: SQLite del sistema disponible",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "panel Importar dibuja los perfiles detectados",
+      "ok": true,
+      "detail": "perfiles=2"
+    },
+    {
+      "name": "importar: seleccionar el perfil de Chrome",
+      "ok": true,
+      "detail": "chrome|Default|C:\\Users\\DAMSRIS NIBAL\\AppData\\Local\\Temp\\kaze-v03-my8932s7\\ImportLocal\\Google\\Chrome\\User Data\\Default"
+    },
+    {
+      "name": "importar Chrome: historial y marcadores de Chrome llegan a KAZE",
+      "ok": true,
+      "detail": "{\"browser\":\"Google Chrome\",\"bookmarks\":2,\"history\":2,\"ok\":2,\"queued\":0,\"failed\":0}"
+    },
+    {
+      "name": "importar Chrome: se instalan sus 2 extensiones locales",
+      "ok": true,
+      "detail": "instaladas=4"
+    },
+    {
+      "name": "importar Chrome: marcadores presentes en KAZE",
+      "ok": true,
+      "detail": "total=2"
+    },
+    {
+      "name": "importar Chrome: historial presente en KAZE",
+      "ok": true,
+      "detail": "total=10"
+    },
+    {
+      "name": "importar Chrome: extensiones instaladas y visibles",
+      "ok": true,
+      "detail": "[\"KAZE Test Ext\",\"KAZE CRX Ext\",\"Chrome Store Folder Ext\",\"Chrome Import Ext\"]"
+    },
+    {
+      "name": "panel Importar muestra el registro con recuento real",
+      "ok": true,
+      "detail": "Google Chrome Default ahora 2 marcadores 2 historial 2 ext. instaladas"
+    },
+    {
+      "name": "reimportar el mismo perfil no duplica marcadores, historial ni extensiones",
+      "ok": true,
+      "detail": "{\"bookmarks\":0,\"history\":0,\"exts\":4}"
+    },
+    {
+      "name": "importar Firefox: historial, marcadores y extensión",
+      "ok": true,
+      "detail": "{\"browser\":\"Mozilla Firefox\",\"bookmarks\":2,\"history\":2,\"ok\":1}"
+    },
+    {
+      "name": "importar Firefox: marcadores en KAZE",
+      "ok": true,
+      "detail": "total=4"
+    },
+    {
+      "name": "importar Firefox: extensión instalada",
+      "ok": true,
+      "detail": "[\"KAZE Test Ext\",\"KAZE CRX Ext\",\"Chrome Store Folder Ext\",\"Chrome Import Ext\",\"Firefox Import Ext\"]"
+    },
+    {
+      "name": "panel Importar lista las 3 importaciones",
+      "ok": true,
+      "detail": "3"
+    },
+    {
+      "name": "privacidad: cabeceras DNT: 1 y Sec-GPC: 1 por defecto",
+      "ok": true,
+      "detail": "{\"dnt\":\"1\",\"gpc\":\"1\"}"
+    },
+    {
+      "name": "privacidad: al desactivar DNT/GPC dejan de enviarse",
+      "ok": true,
+      "detail": "{}"
+    },
+    {
+      "name": "privacidad: al reactivar DNT/GPC vuelven las cabeceras",
+      "ok": true,
+      "detail": "{\"dnt\":\"1\",\"gpc\":\"1\"}"
+    },
+    {
+      "name": "privacidad: «Solo HTTPS» actualiza http://example.com a https://example.com",
+      "ok": true,
+      "detail": "url=https://example.com/"
+    },
+    {
+      "name": "privacidad: «Solo HTTPS» no bloquea localhost",
+      "ok": true,
+      "detail": "Ping"
+    },
+    {
+      "name": "ajustes de privacidad: muestra los controles DNT, GPC, Solo HTTPS, limpiar al salir y borrar ahora",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "borrar datos: pide confirmación",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "borrar datos: historial y descargas vaciados y last_cleared_at guardado",
+      "ok": true,
+      "detail": "{\"histBefore\":16,\"last_cleared_at\":1798521248403}"
+    },
+    {
+      "name": "borrar datos: conserva marcadores y extensiones",
+      "ok": true,
+      "detail": "marcadores=4 extensiones=5"
+    },
+    {
+      "name": "ajustes de privacidad: muestra la última limpieza",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "ajustes de rendimiento: interruptor de Carga rápida presente y activo",
+      "ok": true,
+      "detail": "fast_loads=true"
+    },
+    {
+      "name": "ajustes de aspecto: interruptor de Animaciones de pestañas presente y activo",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "ajustes de búsqueda: «Restaurar sesión» sigue disponible",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "estado listo para reiniciar: sin limpiar al salir",
+      "ok": true,
+      "detail": "{\"exts\":5,\"bm\":4,\"clearedAt\":1798521248403}"
+    },
+    {
+      "name": "kaze-data.json guarda extensiones, micro-ajustes e importaciones",
+      "ok": true,
+      "detail": "{\"exts\":5,\"imports\":3,\"cleared\":1798521248403,\"ad_block\":false,\"fuji\":false}"
+    },
+    {
+      "name": "sin excepciones JavaScript en la primera sesión",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "0.4.0: segundo arranque con la misma interfaz",
+      "ok": true,
+      "detail": "4152 ms"
+    },
+    {
+      "name": "persistencia: las 5 extensiones siguen instaladas tras reiniciar",
+      "ok": true,
+      "detail": "[\"KAZE Test Ext\",\"KAZE CRX Ext\",\"Chrome Store Folder Ext\",\"Chrome Import Ext\",\"Firefox Import Ext\"]"
+    },
+    {
+      "name": "persistencia: micro-ajustes (bloqueo de anuncios y Monte Fuji) tras reiniciar",
+      "ok": true,
+      "detail": "{\"ad_block\":false,\"fuji\":false}"
+    },
+    {
+      "name": "persistencia: last_cleared_at se conserva",
+      "ok": true,
+      "detail": "antes=1798521248403 después=1798521248403"
+    },
+    {
+      "name": "persistencia: marcadores importados siguen ahí",
+      "ok": true,
+      "detail": "total=4"
+    },
+    {
+      "name": "persistencia: importaciones registradas tras reiniciar",
+      "ok": true,
+      "detail": "total=3"
+    },
+    {
+      "name": "persistencia: los content scripts de la extensión se inyectan tras reiniciar",
+      "ok": true,
+      "detail": "marcadores=1"
+    },
+    {
+      "name": "sin excepciones JavaScript en la segunda sesión",
+      "ok": true,
+      "detail": "[]"
+    }
+  ]
+}

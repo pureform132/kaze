@@ -32,11 +32,14 @@
   -webkit-backdrop-filter: blur(22px) saturate(150%);
   backdrop-filter: blur(22px) saturate(150%);
 }
+/* Brillo estático de la pestaña activa. Antes se animaba con `kazeSweep` en
+   bucle infinito dentro de un elemento con backdrop-filter: en GPUs modestas
+   (p. ej. Intel UHD 605) suponía ~200 % de un núcleo de CPU en el proceso GPU
+   en reposo. Un degradado fijo da el mismo aspecto sin coste continuo. */
 .tab.active::after {
   content: ''; position: absolute; inset: 0 auto 0 0; width: 42%;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .46), transparent);
-  transform: translateX(-140%) skewX(-18deg);
-  animation: kazeSweep 7s var(--ease-soft) infinite;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .42), transparent);
+  transform: translateX(55%) skewX(-18deg);
   pointer-events: none; opacity: .7;
 }
 html[data-theme="dark"] .tab.active::after { opacity: .18; }

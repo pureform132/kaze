@@ -1,0 +1,86 @@
+INFO · Ejecutable: C:\Users\DAMSRIS NIBAL\Downloads\KAZE\dist\KAZE.exe
+INFO · Perfil aislado: C:\Users\DAMSRIS NIBAL\AppData\Local\Temp\kaze-v04-my88wch6
+INFO · CDP: 127.0.0.1:55916 · servidor local: http://127.0.0.1:55915
+PASS · 0.4.0: arranque con la interfaz lista · 7686 ms
+PASS · 0.4.0: versión mostrada por el backend · 0.4.0
+PASS · micro-funciones: catálogo reducido a 21 elementos · total=21
+PASS · micro-funciones: 21 implementadas y 3 categorías (Sonido 1, Pestañas 10, Privacidad 10) · {"Pestañas":10,"Privacidad":10,"Sonido":1}
+PASS · micro-funciones: retiradas respiración, Head Cleanse, binaurales, Eye Support, Light/Noise Mute, pausa y enfoque · Sonidos de fondo | Dormir pestañas (Sleep) | Deshacer cierre de pestaña | Duplicar pestaña | Fijar y silenciar pestañas | Limpieza de pestañas | Animaciones de pestañas | Soltar enlaces en la barra de pestañas | Restaurar sesión anterior | Espacios de trabajo | Paleta de comandos y pestañas | Importar datos de otro navegador | Bloqueo de anuncios | Bloqueo de rastreadores | Do Not Track + Global Privacy Control | Solo HTTPS | Limpiar datos al cerrar | Limpiar caché y cookies ahora | Pestañas privadas (InPrivate) | Proxy propio | Extensiones ligeras
+PASS · micro-funciones: se conserva Sonidos de fondo
+PASS · paneles retirados: Air, Boosts, Respiro y Notas ya no existen en la interfaz · ["soundscapes","bookmarks","history","downloads","pinboards","flow","ai","usage","pinned","micro","import","extensions","menu","settings"]
+PASS · paneles nuevos: Uso de KAZE y Sitios anclados presentes
+PASS · riel por defecto: sin Air, Boosts, Respiro ni Notas · ["soundscapes","bookmarks","history","downloads","usage","pinned","extensions","micro","import","settings"]
+PASS · riel por defecto: Sonidos, Uso, Anclados y Extensiones visibles
+PASS · riel DOM: no hay botones de paneles retirados · ["soundscapes","bookmarks","history","downloads","usage","pinned","extensions","micro","import","settings","pinned","menu"]
+PASS · portada: accesos directos útiles (Sonidos de fondo, Anclar web actual, Mi uso) · ["Sonidos de fondo","Anclar web actual","Mi uso"]
+PASS · menú: sin Air, Boosts, Respiro ni Notas · Nueva pestaña Nueva ventana Pestaña privada Reabrir cerrada Fijar pestaña Silenciar pestaña Duplicar pestaña Dormir pestaña Marcar página Si
+PASS · menú: incluye Sonidos de fondo, Sitios anclados y Uso de KAZE
+PASS · Configuración → Barra lateral: solo herramientas vigentes · ["soundscapes","bookmarks","history","downloads","usage","pinned","extensions","micro","import","pinboards","flow","ai","settings"]
+PASS · Configuración → Apariencia: interruptor del Monte Fuji y sin modo enfoque
+PASS · Configuración → Apariencia: textos sin respiración ni bienestar
+PASS · panel Sonidos de fondo: 9 sonidos disponibles · 9
+PASS · sonido de fondo: Lluvia suena · "rain"
+PASS · sonido de fondo: se detiene
+PASS · botón de la barra superior abre Sonidos de fondo · sidebar=soundscapes
+PASS · Monte Fuji: lienzo montado y visible en la barra de pestañas · {"mounted":true,"enabled":true,"motion":true,"theme":"light","wind":2,"width":716,"height":34,"frames":62,"running":true,"visible":true,"cssWidth":716}
+PASS · Monte Fuji: dentro del hueco libre de la barra y sin capturar el ratón
+PASS · Monte Fuji: animación en marcha (frames avanzan) · 62 → 70
+PASS · Monte Fuji: las ventanas/overlays quedan por encima de la animación · {"top":"40","palette":"64","modal":"70","toast":"85"}
+PASS · Monte Fuji: el ajuste lo apaga y oculta · enabled=false
+PASS · Monte Fuji: el ajuste lo vuelve a encender
+PASS · Monte Fuji: con «Reducir movimiento» se detiene · "{\"mounted\":true,\"enabled\":false,\"motion\":false,\"theme\":\"light\",\"wind\":2,\"width\":716,\"height\":34,\"frames\":76,\"running\":false,\"visible\":true,\"cssWidth\":716}"
+PASS · Monte Fuji: cambia con el tema oscuro · theme=dark
+PASS · página local /uso cargada · Página de uso
+PASS · anclar la pestaña actual desde el panel · [{"created_at":1798520904624,"id":8,"title":"Página de uso","url":"http://127.0.0.1:55915/uso"}]
+PASS · la web anclada aparece en el riel lateral · Página de uso
+PASS · añadir un sitio anclado manualmente (normaliza https://) · ["Página de uso|http://127.0.0.1:55915/uso","Ejemplo|https://example.com"]
+PASS · pulsar un sitio anclado del riel lo abre en una pestaña nueva · pestañas=3
+PASS · quitar un sitio anclado desde el panel · ["http://127.0.0.1:55915/uso"]
+PASS · instalar extensión local (carpeta) con content script y popup · {"name":"KAZE Test Ext","popup":true,"blocks":1}
+PASS · instalar segunda extensión local sin popup · {"name":"KAZE Sin Popup","popup":false}
+PASS · las extensiones aparecen como botones en el riel lateral · ["cbialanlfdialbnlmoialonlpaialpnl|KAZE Test Ext","mihoocfbpkhoodfbclhooefbfnhooffb|KAZE Sin Popup"]
+PASS · pulsar la extensión en el riel abre su popup y ejecuta su JS · {"source":"kaze-ext-popup","type":"probe","event":"loaded","count":1,"extId":"cbialanlfdialbnlmoialonlpaialpnl","name":"KAZE Test Ext","msg":""}
+PASS · extensión sin popup: avisa en lugar de abrir una ventana vacía · Web anclada en el riel lateral. Sitio anclado en el riel lateral. Sitio desanclado. «KAZE Sin Popup» no tiene popup: sus
+PASS · desactivar una extensión la quita del riel
+PASS · content script de la extensión se ejecuta en páginas locales · marcadores=1
+PASS · Chrome Web Store: al entrar en la ficha aparece «Añadir a KAZE» en la barra · url=https://chromewebstore.google.com/detail/i-dont-care-about-cookies/fihnjjcciajhdojfnbdddfaoknhalnja
+PASS · Chrome Web Store: pulsar «Añadir a KAZE» descarga e instala la extensión real · {"name":"I don't care about cookies","version":"3.7.1","source":"store"}
+PASS · Chrome Web Store: la compatibilidad se indica honestamente (Parcial por service worker/reglas de red) · Parcial: Usa background/service worker: KAZE no ejecuta procesos en segundo plano; Reglas de red (webRequest/declarativeNetRequest) no se aplican
+PASS · panel Extensiones: «Abrir Chrome Web Store» abre la tienda en una pestaña
+PASS · panel Extensiones: explica cómo instalar desde la tienda y los límites reales
+PASS · uso: mide tiempo en KAZE y hoy mientras el navegador está activo · {"total":25,"today":25,"key":"2026-12-29"}
+PASS · uso: registra la web activa y su tiempo · {"host":"127.0.0.1","seconds":5,"title":"127.0.0.1"}
+PASS · panel Uso: muestra tiempo total, hoy, 7 días y webs con barras · {"total":"25 s","today":"25 s","sites":2,"days":7,"first":"127.0.0.1\n5 s\n127.0.0.1 · 20% del tiempo total"}
+PASS · pestaña privada abierta · Página privada
+PASS · uso: la pestaña privada no registra la web · ["127.0.0.1","chromewebstore.google.com"]
+PASS · uso: el tiempo total en KAZE sigue contando con una pestaña privada activa · 25 → 32
+PASS · incógnito: no ejecuta extensiones · marcadores=0
+PASS · incógnito: no guarda historial de la pestaña privada · []
+PASS · sesión normal inicia sesión con cookie · Sesión iniciada, normal
+PASS · incógnito: no comparte cookies con la sesión normal · Inicia sesión
+PASS · incógnito: la pestaña privada puede iniciar su propia sesión · Sesión iniciada, privado
+PASS · incógnito: la sesión normal queda intacta tras iniciar sesión en la privada · Sesión iniciada, normal
+PASS · incógnito: reabrir pestaña cerrada nunca reabre una privada · activa=http://127.0.0.1:55915/uso?reabrir=1
+PASS · incógnito: ninguna visita privada acaba en el historial global · privadas_abiertas=0
+PASS · bloqueo nativo: corta anuncios y rastreadores antes de cargar (doubleclick, googletagmanager, google-analytics, hotjar) · bloqueados=4
+PASS · bloqueo nativo: suma en las estadísticas globales de anuncios y rastreadores · {"ads":1,"trackers":5}
+PASS · privacidad: DNT: 1 y Sec-GPC: 1 en las peticiones · {"dnt":"1","gpc":"1"}
+PASS · carga rápida: argumentos de WebView2 activos (sin red de fondo, sin componentes, sin pings, sin SmartScreen) · browser args: --disable-background-mode --disable-background-networking --disable-component-update --disable-domain-reliability --no-pings --no-first-run --disable-features=msSmartScreenProtection
+PASS · uso: desactivar las estadísticas congela el contador · 44 → 44
+PASS · uso: «Restablecer estadísticas» pide confirmación y pone el contador a cero · {"days":[],"sites":[],"today_key":"","today_seconds":0,"total_seconds":0}
+PASS · uso: vuelve a medir después de restablecer · {"usageTotal":9,"pinned":1,"exts":3}
+PASS · sin excepciones JavaScript en la primera sesión · []
+PASS · kaze-data.json guarda pinned_sites y usage · {"pinned":1,"usageTotal":9}
+PASS · kaze-data.json no guarda pestañas privadas
+INFO · Segundo arranque: 4002 ms
+PASS · 0.4.0: segundo arranque con la misma interfaz · 4002 ms
+PASS · persistencia: los sitios anclados siguen tras reiniciar · [{"created_at":1798520904624,"id":8,"title":"Página de uso","url":"http://127.0.0.1:55915/uso"}]
+PASS · persistencia: las 3 extensiones siguen instaladas tras reiniciar · ["KAZE Test Ext","KAZE Sin Popup","I don't care about cookies"]
+PASS · persistencia: el riel muestra el sitio anclado y las 3 extensiones tras reiniciar
+PASS · persistencia: las estadísticas de uso siguen y vuelven a contar tras reiniciar · {"total":9,"sites":["127.0.0.1:9"]}
+PASS · persistencia: micro-funciones siguen en 21 · total=21
+PASS · persistencia: la cookie de la sesión normal sobrevive al reinicio · Sesión iniciada, normal
+PASS · incógnito: tras reiniciar, la pestaña privada no conserva cookies · Inicia sesión
+PASS · sin excepciones JavaScript en la segunda sesión · []
+
+RESUMEN: 80/80 comprobaciones superadas
